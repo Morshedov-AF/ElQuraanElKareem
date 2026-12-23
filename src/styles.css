@@ -7647,3 +7647,7 @@ html[data-contrast="high"] .soft-btn {
 }
 
 p { line-height: var(--text-line-height, 1.6); zoom: var(--text-scale, 1); }
+
+body { zoom: var(--app-scale, 1); }
+.read-section { zoom: calc(1 / var(--app-scale, 1)); }
+.read-section p { zoom: 1; }

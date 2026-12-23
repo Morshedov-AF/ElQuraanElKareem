@@ -441,7 +441,6 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
   useEffect(() => {
     const appScale = FONT_SCALES[appFontLevel];
     document.documentElement.style.setProperty('--app-scale', String(appScale));
-    document.documentElement.style.fontSize = `${16 * appScale}px`;
     document.documentElement.style.setProperty('--text-scale', String(FONT_SCALES[textFontLevel]));
     document.documentElement.style.setProperty('--text-line-height', String(LINE_SPACING_SCALES[textLineSpacing]));
   }, [appFontLevel, textFontLevel, textLineSpacing]);
