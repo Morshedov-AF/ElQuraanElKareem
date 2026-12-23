@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchTafsirSurah, fetchTafsirIndex, type TafsirSurah } from '../lib/tafsirFetch';
+import { fetchTafsirSurah, fetchTafsirIndex, TAFSIR_EDITIONS, type TafsirSurah } from '../lib/tafsirFetch';
 import { formatNumber } from '../lib/arabic';
 import { quran } from '../lib/corpus';
 import { loadHifz, saveHifz, type HifzItem } from '../lib/storage';
@@ -362,6 +362,105 @@ function HifzReview({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: number) 
   );
 }
 
+/** Searches every bundled tafsir book at once and lists matching surahs. */
+function MultiTafsirSearch({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: number) => void }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<{ edition: string; label: string; surah: number; snippet: string }[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    const controller = new AbortController();
+    setSearching(true);
+    const nq = normalizeArabic(q);
+    (async () => {
+      try {
+        const all = await Promise.all(
+          TAFSIR_EDITIONS.map(async (ed) => {
+            const index = await fetchTafsirIndex(ed.id, controller.signal);
+            if (!index) return [];
+            const out: { edition: string; label: string; surah: number; snippet: string }[] = [];
+            for (const r of index) {
+              const normalized = normalizeArabic(r.text);
+              const idx = normalized.indexOf(nq);
+              if (idx >= 0) {
+                const start = Math.max(0, idx - 40);
+                const end = Math.min(r.text.length, idx + q.length + 40);
+                out.push({ edition: ed.id, label: ed.label, surah: r.surah, snippet: r.text.slice(start, end) });
+              }
+            }
+            return out;
+          }),
+        );
+        if (cancelled) return;
+        setResults(all.flat());
+      } catch {
+        // Ignore.
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [query]);
+
+  return (
+    <article className="card misc-card" aria-label="بحث في جميع التفاسير">
+      <h2 className="fiqh-title">بحث في جميع التفاسير</h2>
+      <input
+        type="search"
+        className="ayah-jump-input mafatih-search-input"
+        placeholder="ابحث عن كلمة في كل الكتب…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        autoComplete="off"
+      />
+      {query.trim().length >= 2 && (
+        <div className="mafatih-search-results" aria-live="polite">
+          {searching ? (
+            <p className="mafatih-search-hint">جارٍ البحث…</p>
+          ) : results.length === 0 ? (
+            <p className="mafatih-search-hint">لا توجد نتائج.</p>
+          ) : (
+            <>
+              <p className="mafatih-search-hint">{formatNumber(results.length)} نتيجة</p>
+              <ol className="mafatih-search-list">
+                {results.slice(0, 100).map((r, i) => (
+                  <li key={`${r.edition}-${r.surah}-${i}`}>
+                    <button
+                      type="button"
+                      className="mafatih-search-item"
+                      onClick={() => {
+                        onOpenAyah(r.surah, 1);
+                        setQuery('');
+                      }}
+                    >
+                      <span className="mafatih-search-item-head">
+                        <span className="mafatih-search-title">
+                          {r.label} — سورة {quran.surahs[r.surah - 1]?.name}
+                        </span>
+                        <span className="mafatih-toc-page">{r.snippet}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
 /** The «تفاسير» page: the three tafsir books and the hifz review as tabs. */
 export function TafsirSection({
   active,
@@ -380,6 +479,7 @@ export function TafsirSection({
   return (
     <section className="section misc-section tafsir-section" id="tafsir" hidden={!active} aria-label="تفاسير">
       <h1 className="sr-only">تفاسير</h1>
+      <MultiTafsirSearch onOpenAyah={onOpenAyah} />
       <SectionTabs
         id="tafsir"
         label="أقسام التفاسير"

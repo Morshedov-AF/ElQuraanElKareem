@@ -58,7 +58,7 @@ test('fetchEdition: remote success', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ data: { text: 'hi' } }) });
   try {
-    const r = await fetchEdition(1, 1, 'en.pickthall', new AbortController().signal);
+    const r = await fetchEdition(1, 1, 'en.asad', new AbortController().signal);
     assert.equal(r.ok, true);
     assert.equal(r.text, 'hi');
   } finally { globalThis.fetch = orig; }
@@ -67,7 +67,7 @@ test('fetchEdition: HTTP error', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
   try {
-    const r = await fetchEdition(1, 1, 'en.pickthall', new AbortController().signal);
+    const r = await fetchEdition(1, 1, 'en.asad', new AbortController().signal);
     assert.equal(r.ok, false);
     assert.match(r.error, /404/);
   } finally { globalThis.fetch = orig; }
@@ -76,7 +76,7 @@ test('fetchEdition: network error', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('net'); };
   try {
-    const r = await fetchEdition(1, 1, 'en.pickthall', new AbortController().signal);
+    const r = await fetchEdition(1, 1, 'en.asad', new AbortController().signal);
     assert.equal(r.ok, false);
     assert.match(r.error, /تعذّر الاتصال/);
   } finally { globalThis.fetch = orig; }
@@ -160,7 +160,7 @@ test('fetchEdition: missing data', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ data: {} }) });
   try {
-    const r = await fetchEdition(1, 1, 'en.pickthall', new AbortController().signal);
+    const r = await fetchEdition(1, 1, 'en.asad', new AbortController().signal);
     assert.equal(r.ok, false);
     assert.match(r.error, /لا توجد بيانات/);
   } finally { globalThis.fetch = orig; }

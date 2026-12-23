@@ -35,6 +35,8 @@ const GENERAL_BOOKS = {
 // English translation used in the ayah modal (local folder en-sahih).
 const TRANSLATION_BOOKS = {
   'en-sahih': 'en.sahih',
+  'en-pickthall': 'en.pickthall',
+  'en-yusufali': 'en.yusufali',
 };
 
 function htmlToText(html) {

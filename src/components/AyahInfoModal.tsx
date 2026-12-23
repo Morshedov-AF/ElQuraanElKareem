@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchEdition, TAFSIR_EDITIONS } from '../lib/tafsirFetch';
+import { fetchEdition, TAFSIR_EDITIONS, TRANSLATION_EDITIONS } from '../lib/tafsirFetch';
 import {
   ayahKey,
   loadHifz,
@@ -27,6 +27,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
   const [tafsirError, setTafsirError] = useState<string | null>(null);
   const timedOutRef = useRef(false);
   const [edition, setEdition] = useState<string>(loadTafsirEdition);
+  const [translationEdition, setTranslationEdition] = useState<string>(() => localStorage.getItem('tafsir-translation-edition') || 'en.sahih');
   const [note, setNote] = useState<string>(() => loadNotes()[ayahKey(surah, ayah)] ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
   const [inHifz, setInHifz] = useState<boolean>(() =>
@@ -49,7 +50,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
 
     let cancelled = false;
     Promise.all([
-      fetchEdition(surah, ayah, 'en.sahih', controller.signal),
+      fetchEdition(surah, ayah, translationEdition, controller.signal),
       fetchEdition(surah, ayah, edition, controller.signal),
     ]).then(([t, tf]) => {
       if (cancelled) return;
@@ -77,7 +78,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [surah, ayah, edition]);
+  }, [surah, ayah, edition, translationEdition]);
 
   useEffect(() => {
     setNote(loadNotes()[ayahKey(surah, ayah)] ?? '');
@@ -90,6 +91,11 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
   const changeEdition = (id: string) => {
     setEdition(id);
     saveTafsirEdition(id);
+  };
+
+  const changeTranslation = (id: string) => {
+    setTranslationEdition(id);
+    try { localStorage.setItem('tafsir-translation-edition', id); } catch { /* ignore */ }
   };
 
   const saveNote = () => {
@@ -115,6 +121,14 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
     <div className="read-confirm-overlay" onClick={onClose}>
       <div className="read-confirm-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560, textAlign: 'right' }}>
         <h3>تفسير وترجمة — {surah}:{ayah}</h3>
+        <label className="info-tafsir-select">
+          <span>الترجمة:</span>
+          <select value={translationEdition} onChange={(e) => changeTranslation(e.target.value)}>
+            {TRANSLATION_EDITIONS.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
+        </label>
         <label className="info-tafsir-select">
           <span>مصدر التفسير:</span>
           <select value={edition} onChange={(e) => changeEdition(e.target.value)}>

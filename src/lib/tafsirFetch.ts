@@ -45,7 +45,15 @@ const LOCAL_TAFSIR_BASE = `${import.meta.env?.BASE_URL ?? '/'}tafsir`;
 /** Local folders for non-tafsir texts used in the ayah modal (English translation). */
 const LOCAL_TRANSLATION_FOLDERS: Record<string, string> = {
   'en.sahih': 'en-sahih',
+  'en.pickthall': 'en-pickthall',
+  'en.yusufali': 'en-yusufali',
 };
+
+export const TRANSLATION_EDITIONS: { id: string; label: string }[] = [
+  { id: 'en.sahih', label: 'Sahih International' },
+  { id: 'en.pickthall', label: 'Pickthall' },
+  { id: 'en.yusufali', label: 'Yusuf Ali' },
+];
 
 /** Parsed local surah files, kept for the session to avoid refetching. */
 const surahCache = new Map<string, TafsirSurah>();
