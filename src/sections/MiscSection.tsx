@@ -301,8 +301,33 @@ function TajweedGroupBody({ blocks }: { blocks: TajweedBlock[] }) {
   );
 }
 
+const TAJWEED_RIWAYAHS: { name: string; info: string }[] = [
+  { name: 'قالون', info: 'نافع (قالون): مد متصل 4، مد منفصل 2 أو 4، صلة ميم الجمع 2 أو 4، ترقيق الراء وتغليظ اللام والنقل.' },
+  { name: 'ورش', info: 'نافع (ورش): مد متصل 6، مد منفصل 6، صلة ميم الجمع 6 قبل همز، ترقيق الراء وتغليظ اللام والنقل ومد البدل.' },
+  { name: 'البزي', info: 'ابن كثير (البزي): مد متصل 4، مد منفصل 2، صلة هاء الكناية بعد الساكن، لا إمالة.' },
+  { name: 'قنبل', info: 'ابن كثير (قنبل): مد متصل 4، مد منفصل 2، صلة هاء الكناية، لا إمالة.' },
+  { name: 'الدوري (أبو عمرو)', info: 'أبو عمرو (الدوري): مد متصل 4، مد منفصل 2 أو 4، إمالة ذوات الياء والراء.' },
+  { name: 'السوسي', info: 'أبو عمرو (السوسي): مد متصل 4، مد منفصل 2، إبدال الهمز المفرد والإدغام الكبير.' },
+  { name: 'هشام', info: 'ابن عامر (هشام): مد متصل 4، مد منفصل 4، تغيير الهمز المتطرف وقفاً.' },
+  { name: 'ابن ذكوان', info: 'ابن عامر (ابن ذكوان): مد متصل 4، مد منفصل 4، إدخال ألف الفصل.' },
+  { name: 'شعبة', info: 'عاصم (شعبة): مد متصل 4 أو 5، مد منفصل 4 أو 5، إمالة (رَمَى، أَعْمَى).' },
+  { name: 'حفص', info: 'عاصم (حفص): مد متصل 4 أو 5، مد منفصل 4 أو 5، السكتات الأربع.' },
+  { name: 'خلف', info: 'حمزة (خلف): مد متصل 6، مد منفصل 6، تغيير الهمز وقفاً، السكت.' },
+  { name: 'خلاد', info: 'حمزة (خلاد): مد متصل 6، مد منفصل 6، تغيير الهمز وقفاً.' },
+  { name: 'أبو الحارث', info: 'الكسائي (أبو الحارث): مد متصل 4، مد منفصل 4، إمالة هاء التأنيث.' },
+  { name: 'الدوري (الكسائي)', info: 'الكسائي (الدوري): مد متصل 4، مد منفصل 4، إمالة هاء التأنيث.' },
+  { name: 'ابن وردان', info: 'أبو جعفر (ابن وردان): مد متصل 4، مد منفصل 2، إخفاء النون عند (غ، خ).' },
+  { name: 'ابن جماز', info: 'أبو جعفر (ابن جماز): مد متصل 4، مد منفصل 2، إخفاء النون عند (غ، خ).' },
+  { name: 'رويس', info: 'يعقوب (رويس): مد متصل 4، مد منفصل 2، قراءة (السراط) بالسين.' },
+  { name: 'روح', info: 'يعقوب (روح): مد متصل 4، مد منفصل 2، قراءة (السراط) بالصاد.' },
+  { name: 'إسحاق', info: 'خلف العاشر (إسحاق): مد متصل 4، مد منفصل 4، لا سكت.' },
+  { name: 'إدريس', info: 'خلف العاشر (إدريس): مد متصل 4، مد منفصل 4، سكت بخلف.' },
+];
+
 function TajweedPanel() {
   const { lead, groups } = splitTajweed(TAJWEED_DETAIL.blocks);
+  const [riwayah, setRiwayah] = useState<string>('حفص');
+  const selected = TAJWEED_RIWAYAHS.find((item) => item.name === riwayah) ?? TAJWEED_RIWAYAHS[0];
   const [openId, setOpenId] = useState<string | null>('0');
   const toggle = useCallback((id: string) => {
     setOpenId((current) => (current === id ? null : id));
@@ -311,6 +336,24 @@ function TajweedPanel() {
   return (
     <article className="card misc-card tajweed-card">
       <p className="misc-lead">{TAJWEED_DETAIL.intro}</p>
+      <div className="tajweed-riwayah">
+        <label htmlFor="tajweed-riwayah-select" className="field-label">
+          الرواية
+        </label>
+        <select
+          id="tajweed-riwayah-select"
+          className="surah-select"
+          value={riwayah}
+          onChange={(event) => setRiwayah(event.target.value)}
+        >
+          {TAJWEED_RIWAYAHS.map((item) => (
+            <option key={item.name} value={item.name}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+        <p className="tajweed-note">{selected.info}</p>
+      </div>
       {lead.map((block, index) => (
         <TajweedBlockView key={index} block={block} />
       ))}
@@ -595,9 +638,6 @@ export function MiscSection({ active }: { active: boolean }) {
           role="tabpanel"
           aria-labelledby="misc-tab-tajweed"
         >
-          <header className="misc-head">
-            <h2 id="misc-tajweed-title">{TAJWEED_DETAIL.title}</h2>
-          </header>
           <TajweedPanel />
         </section>
       )}
