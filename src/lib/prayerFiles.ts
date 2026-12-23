@@ -50,7 +50,7 @@ export function serializePrayerSettings(settings: PrayerSettings): string {
   return (
     JSON.stringify(
       {
-        app: 'Quraan Kareem',
+        app: 'ElQuraan LKareem',
         kind: 'PrayerMethods',
         version: 1,
         exportedAt: new Date().toISOString(),

@@ -1,4 +1,4 @@
-# Quraan Kareem
+# ElQuraan LKareem
 
 A mobile-first, right-to-left web app for reading and studying the Quran. The interface is in Arabic and uses a calm green-and-cream palette.
 
@@ -48,7 +48,7 @@ The install and offline features work in the production build (`npm run build` t
 
 ## Android app (APK)
 
-The `android/` folder is a Capacitor 9 Android project that wraps the built web app from `dist/`. The app id is `com.qurankareem.app` and the app name is «Quraan Kareem». It uses the same icon and splash screen artwork as the website.
+The `android/` folder is a Capacitor 9 Android project that wraps the built web app from `dist/`. The app id is `com.qurankareem.app` and the app name is «ElQuraan LKareem». It uses the same icon and splash screen artwork as the website.
 
 Build requirements: JDK 21 and an Android SDK with platform 37 and build-tools 37.0.0. Set `JAVA_HOME` and `ANDROID_HOME` first.
 
