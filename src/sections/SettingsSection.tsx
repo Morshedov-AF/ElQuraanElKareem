@@ -22,7 +22,7 @@ import { useFitSelectText } from '../hooks/useFitSelectText';
 import { ChevronDownIcon, MoonIcon, SunIcon } from '../components/Icons';
 import { useLang } from '../lib/i18n';
 import { isCloudConfigured } from '../lib/supabase';
-import { cloudSignIn, cloudSignUp, cloudSignOut, cloudUser, cloudPush, cloudPull, type CloudUser } from '../lib/cloudSync';
+import { cloudSignIn, cloudSignUp, cloudSignOut, cloudUser, cloudPush, cloudPull, cloudResendConfirmation, type CloudUser } from '../lib/cloudSync';
 
 interface SettingsSectionProps {
   active: boolean;
@@ -168,6 +168,7 @@ export function SettingsSection({
   const [cloudUserState, setCloudUserState] = useState<CloudUser | null>(null);
   const [cloudStatus, setCloudStatus] = useState<string>('');
   const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudNeedsConfirm, setCloudNeedsConfirm] = useState(false);
   useEffect(() => {
     if (!isCloudConfigured()) return;
     void cloudUser().then(setCloudUserState).catch(() => setCloudUserState(null));
@@ -247,12 +248,15 @@ export function SettingsSection({
   const handleCloudSignIn = async () => {
     setCloudBusy(true);
     setCloudStatus('');
+    setCloudNeedsConfirm(false);
     try {
       await cloudSignIn(cloudEmail.trim(), cloudPassword);
       setCloudUserState(await cloudUser());
       setCloudStatus('تم تسجيل الدخول.');
     } catch (err) {
-      setCloudStatus(err instanceof Error ? err.message : 'تعذّر تسجيل الدخول.');
+      const msg = err instanceof Error ? err.message : 'تعذّر تسجيل الدخول.';
+      setCloudStatus(msg);
+      if (/not confirmed/i.test(msg)) setCloudNeedsConfirm(true);
     } finally {
       setCloudBusy(false);
     }
@@ -260,12 +264,36 @@ export function SettingsSection({
   const handleCloudSignUp = async () => {
     setCloudBusy(true);
     setCloudStatus('');
+    setCloudNeedsConfirm(false);
     try {
       await cloudSignUp(cloudEmail.trim(), cloudPassword);
-      setCloudUserState(await cloudUser());
-      setCloudStatus('تم إنشاء الحساب. تحقّق من بريدك إن طُلب تأكيد.');
+      const u = await cloudUser();
+      setCloudUserState(u);
+      if (!u) {
+        setCloudNeedsConfirm(true);
+        setCloudStatus('تم إنشاء الحساب. تحقّق من بريدك لتأكيد الحساب، ثم سجّل الدخول.');
+      } else {
+        setCloudStatus('تم إنشاء الحساب.');
+      }
     } catch (err) {
       setCloudStatus(err instanceof Error ? err.message : 'تعذّر إنشاء الحساب.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+  const handleCloudResend = async () => {
+    const email = cloudEmail.trim();
+    if (!email) {
+      setCloudStatus('أدخل البريد الإلكتروني أولاً.');
+      return;
+    }
+    setCloudBusy(true);
+    setCloudStatus('');
+    try {
+      await cloudResendConfirmation(email);
+      setCloudStatus('تم إرسال رسالة التأكيد. تحقّق من بريدك.');
+    } catch (err) {
+      setCloudStatus(err instanceof Error ? err.message : 'تعذّر إرسال التأكيد.');
     } finally {
       setCloudBusy(false);
     }
@@ -648,7 +676,15 @@ export function SettingsSection({
                   <button type="button" className="mode-btn" onClick={handleCloudSignUp} disabled={cloudBusy}>
                     إنشاء حساب
                   </button>
+                  <button type="button" className="mode-btn" onClick={handleCloudResend} disabled={cloudBusy}>
+                    إعادة إرسال التأكيد
+                  </button>
                 </div>
+                {cloudNeedsConfirm && (
+                  <p className="mafatih-search-hint">
+                    الحساب غير مُؤكَّد. افتح رسالة التأكيد في بريدك أو اضغط «إعادة إرسال التأكيد».
+                  </p>
+                )}
               </>
             )}
             {cloudStatus && <p className="mafatih-search-hint">{cloudStatus}</p>}

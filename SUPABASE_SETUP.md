@@ -37,7 +37,9 @@ Never commit `.env` or paste keys into source code.
 2. Paste the contents of `supabase/migrations/001_user_data.sql` and run it.
 
 The migration creates `public.user_data` with columns `user_id`, `payload`,
-and `updated_at`, enables Row Level Security, and adds policies so each
+and `updated_at`, grants SELECT/INSERT/UPDATE/DELETE on the table to the
+`authenticated` role (required for RLS policies to take effect), revokes
+access from `anon`, enables Row Level Security, and adds policies so each
 signed-in user can only read and write their own row.
 
 ## 4. Auth settings (optional)

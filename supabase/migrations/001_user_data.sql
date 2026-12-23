@@ -24,6 +24,11 @@ create trigger set_user_data_updated_at
   for each row
   execute function public.set_user_data_updated_at();
 
+-- Table privileges for signed-in users (RLS still limits each user to their own row).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.user_data to authenticated;
+revoke all on public.user_data from anon;
+
 -- Row Level Security: each user can only read and write their own row.
 alter table public.user_data enable row level security;
 

@@ -33,6 +33,12 @@ export async function cloudSignUp(email: string, password: string) {
   return data.user;
 }
 
+export async function cloudResendConfirmation(email: string) {
+  if (!supabase) throw new Error('Cloud not configured');
+  const { error } = await supabase.auth.resend({ type: 'signup', email });
+  if (error) throw error;
+}
+
 export async function cloudSignOut() {
   if (!supabase) return;
   await supabase.auth.signOut();
