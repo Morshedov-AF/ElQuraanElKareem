@@ -7650,6 +7650,8 @@ p { line-height: var(--text-line-height, 1.6); zoom: var(--text-scale, 1); }
 
 .read-section { zoom: calc(1 / var(--app-scale, 1)); }
 .read-section p { zoom: 1; }
+.read-section .app-instruction, .read-section .misc-lead, .read-section .toast, .read-section .download-error, .read-section .download-notice { zoom: 1; }
 .read-section h1, .read-section h2, .read-section h3, .read-section h4, .read-section h5, .read-section h6, .read-section button { zoom: 1; }
 .read-section p { line-height: inherit; }
 h1, h2, h3, h4, h5, h6, button, .app-instruction, .misc-lead, .toast, .download-error, .download-notice { zoom: var(--app-scale, 1); }
+.app-instruction, .misc-lead, .toast, .download-error, .download-notice { zoom: var(--app-scale, 1); }
