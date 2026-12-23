@@ -18,6 +18,10 @@ const LAST_READ_KEY = 'sakina:last-read';
 const LEGACY_LAST_SURAH_KEY = 'sakina:last-surah';
 const FONT_LEVEL_KEY = 'sakina:font-level';
 const LINE_SPACING_KEY = 'sakina:line-spacing';
+const APP_FONT_LEVEL_KEY = 'sakina:app-font-level';
+const APP_LINE_SPACING_KEY = 'sakina:app-line-spacing';
+const TEXT_FONT_LEVEL_KEY = 'sakina:text-font-level';
+const TEXT_LINE_SPACING_KEY = 'sakina:text-line-spacing';
 const NIGHT_MODE_KEY = 'sakina:night-mode';
 const RECITER_KEY = 'sakina:reciter';
 const RIWAYAH_KEY = 'sakina:riwayah';
@@ -211,6 +215,54 @@ export function loadLineSpacing(): number {
 
 export function saveLineSpacing(level: number) {
   writeJson(LINE_SPACING_KEY, level);
+}
+
+export function loadAppFontLevel(): number {
+  const parsed = readJson(APP_FONT_LEVEL_KEY);
+  if (typeof parsed === 'number' && Number.isInteger(parsed) && parsed >= 0 && parsed < FONT_SCALES.length) {
+    return parsed;
+  }
+  return DEFAULT_FONT_LEVEL;
+}
+
+export function saveAppFontLevel(level: number) {
+  writeJson(APP_FONT_LEVEL_KEY, level);
+}
+
+export function loadAppLineSpacing(): number {
+  const parsed = readJson(APP_LINE_SPACING_KEY);
+  if (typeof parsed === 'number' && Number.isInteger(parsed) && parsed >= 0 && parsed < LINE_SPACING_SCALES.length) {
+    return parsed;
+  }
+  return DEFAULT_LINE_SPACING;
+}
+
+export function saveAppLineSpacing(level: number) {
+  writeJson(APP_LINE_SPACING_KEY, level);
+}
+
+export function loadTextFontLevel(): number {
+  const parsed = readJson(TEXT_FONT_LEVEL_KEY);
+  if (typeof parsed === 'number' && Number.isInteger(parsed) && parsed >= 0 && parsed < FONT_SCALES.length) {
+    return parsed;
+  }
+  return DEFAULT_FONT_LEVEL;
+}
+
+export function saveTextFontLevel(level: number) {
+  writeJson(TEXT_FONT_LEVEL_KEY, level);
+}
+
+export function loadTextLineSpacing(): number {
+  const parsed = readJson(TEXT_LINE_SPACING_KEY);
+  if (typeof parsed === 'number' && Number.isInteger(parsed) && parsed >= 0 && parsed < LINE_SPACING_SCALES.length) {
+    return parsed;
+  }
+  return DEFAULT_LINE_SPACING;
+}
+
+export function saveTextLineSpacing(level: number) {
+  writeJson(TEXT_LINE_SPACING_KEY, level);
 }
 
 /** Night reading mode is off unless the device saved it as on. */

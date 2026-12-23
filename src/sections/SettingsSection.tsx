@@ -27,6 +27,10 @@ interface SettingsSectionProps {
   active: boolean;
   fontLevel: number;
   lineSpacing: number;
+  appFontLevel: number;
+  appLineSpacing: number;
+  textFontLevel: number;
+  textLineSpacing: number;
   nightMode: boolean;
   recitation: Recitation;
   quranFont: QuranFont;
@@ -42,6 +46,10 @@ interface SettingsSectionProps {
   onSearchOptionsChange: (options: SearchOptions) => void;
   onFontLevelChange: (level: number) => void;
   onLineSpacingChange: (level: number) => void;
+  onAppFontLevelChange: (level: number) => void;
+  onAppLineSpacingChange: (level: number) => void;
+  onTextFontLevelChange: (level: number) => void;
+  onTextLineSpacingChange: (level: number) => void;
   onNightModeChange: (enabled: boolean) => void;
   onReciterChange: (id: string) => void;
   onRiwayahChange: (id: string) => void;
@@ -78,6 +86,10 @@ export function SettingsSection({
   active,
   fontLevel,
   lineSpacing,
+  appFontLevel,
+  appLineSpacing,
+  textFontLevel,
+  textLineSpacing,
   nightMode,
   recitation,
   quranFont,
@@ -91,6 +103,10 @@ export function SettingsSection({
   onSearchOptionsChange,
   onFontLevelChange,
   onLineSpacingChange,
+  onAppFontLevelChange,
+  onAppLineSpacingChange,
+  onTextFontLevelChange,
+  onTextLineSpacingChange,
   onNightModeChange,
   onReciterChange,
   onRiwayahChange,
@@ -204,6 +220,22 @@ export function SettingsSection({
   const changeLineSpacing = (delta: number) => {
     const next = Math.min(LINE_SPACING_SCALES.length - 1, Math.max(0, lineSpacing + delta));
     if (next !== lineSpacing) onLineSpacingChange(next);
+  };
+  const changeAppFontLevel = (delta: number) => {
+    const next = Math.min(FONT_SCALES.length - 1, Math.max(0, appFontLevel + delta));
+    if (next !== appFontLevel) onAppFontLevelChange(next);
+  };
+  const changeAppLineSpacing = (delta: number) => {
+    const next = Math.min(LINE_SPACING_SCALES.length - 1, Math.max(0, appLineSpacing + delta));
+    if (next !== appLineSpacing) onAppLineSpacingChange(next);
+  };
+  const changeTextFontLevel = (delta: number) => {
+    const next = Math.min(FONT_SCALES.length - 1, Math.max(0, textFontLevel + delta));
+    if (next !== textFontLevel) onTextFontLevelChange(next);
+  };
+  const changeTextLineSpacing = (delta: number) => {
+    const next = Math.min(LINE_SPACING_SCALES.length - 1, Math.max(0, textLineSpacing + delta));
+    if (next !== textLineSpacing) onTextLineSpacingChange(next);
   };
   const setSearchMatchMode = (matchMode: SearchMatchMode) => {
     if (searchOptions.matchMode !== matchMode) onSearchOptionsChange({ ...searchOptions, matchMode });
@@ -395,21 +427,21 @@ export function SettingsSection({
               <button
                 type="button"
                 className="font-btn"
-                onClick={() => changeFontLevel(-1)}
-                disabled={fontLevel === 0}
-                aria-label="تصغير خط المصحف"
+                onClick={() => changeAppFontLevel(-1)}
+                disabled={appFontLevel === 0}
+                aria-label="تصغير خط التطبيق"
               >
                 <span aria-hidden="true">أ−</span>
               </button>
               <span className="font-level" aria-live="polite">
-                {FONT_LEVEL_NAMES[fontLevel]}
+                {FONT_LEVEL_NAMES[appFontLevel]}
               </span>
               <button
                 type="button"
                 className="font-btn"
-                onClick={() => changeFontLevel(1)}
-                disabled={fontLevel === FONT_SCALES.length - 1}
-                aria-label="تكبير خط المصحف"
+                onClick={() => changeAppFontLevel(1)}
+                disabled={appFontLevel === FONT_SCALES.length - 1}
+                aria-label="تكبير خط التطبيق"
               >
                 <span aria-hidden="true">أ+</span>
               </button>
@@ -421,20 +453,20 @@ export function SettingsSection({
               <button
                 type="button"
                 className="font-btn"
-                onClick={() => changeLineSpacing(-1)}
-                disabled={lineSpacing === 0}
+                onClick={() => changeAppLineSpacing(-1)}
+                disabled={appLineSpacing === 0}
                 aria-label="تقليل تباعد الأسطر"
               >
                 <span aria-hidden="true">−</span>
               </button>
               <span className="font-level" aria-live="polite">
-                {LINE_SPACING_NAMES[lineSpacing]}
+                {LINE_SPACING_NAMES[appLineSpacing]}
               </span>
               <button
                 type="button"
                 className="font-btn"
-                onClick={() => changeLineSpacing(1)}
-                disabled={lineSpacing === LINE_SPACING_SCALES.length - 1}
+                onClick={() => changeAppLineSpacing(1)}
+                disabled={appLineSpacing === LINE_SPACING_SCALES.length - 1}
                 aria-label="زيادة تباعد الأسطر"
               >
                 <span aria-hidden="true">+</span>
@@ -456,20 +488,20 @@ export function SettingsSection({
                 <button
                   type="button"
                   className="font-btn"
-                  onClick={() => changeFontLevel(-1)}
-                  disabled={fontLevel === 0}
+                  onClick={() => changeTextFontLevel(-1)}
+                  disabled={textFontLevel === 0}
                   aria-label="تصغير خط النصوص"
                 >
                   <span aria-hidden="true">أ−</span>
                 </button>
                 <span className="font-level" aria-live="polite">
-                  {FONT_LEVEL_NAMES[fontLevel]}
+                  {FONT_LEVEL_NAMES[textFontLevel]}
                 </span>
                 <button
                   type="button"
                   className="font-btn"
-                  onClick={() => changeFontLevel(1)}
-                  disabled={fontLevel === FONT_SCALES.length - 1}
+                  onClick={() => changeTextFontLevel(1)}
+                  disabled={textFontLevel === FONT_SCALES.length - 1}
                   aria-label="تكبير خط النصوص"
                 >
                   <span aria-hidden="true">أ+</span>
@@ -482,20 +514,20 @@ export function SettingsSection({
                 <button
                   type="button"
                   className="font-btn"
-                  onClick={() => changeLineSpacing(-1)}
-                  disabled={lineSpacing === 0}
+                  onClick={() => changeTextLineSpacing(-1)}
+                  disabled={textLineSpacing === 0}
                   aria-label="تقليل تباعد الأسطر"
                 >
                   <span aria-hidden="true">−</span>
                 </button>
                 <span className="font-level" aria-live="polite">
-                  {LINE_SPACING_NAMES[lineSpacing]}
+                  {LINE_SPACING_NAMES[textLineSpacing]}
                 </span>
                 <button
                   type="button"
                   className="font-btn"
-                  onClick={() => changeLineSpacing(1)}
-                  disabled={lineSpacing === LINE_SPACING_SCALES.length - 1}
+                  onClick={() => changeTextLineSpacing(1)}
+                  disabled={textLineSpacing === LINE_SPACING_SCALES.length - 1}
                   aria-label="زيادة تباعد الأسطر"
                 >
                   <span aria-hidden="true">+</span>

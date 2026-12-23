@@ -22,6 +22,12 @@ import {
   loadDownloadLocation,
   loadDownloadUnit,
   loadFontLevel,
+  loadAppFontLevel,
+  loadAppLineSpacing,
+  FONT_SCALES,
+  LINE_SPACING_SCALES,
+  loadTextFontLevel,
+  loadTextLineSpacing,
   loadLastRead,
   loadLineSpacing,
   loadNightMode,
@@ -35,6 +41,10 @@ import {
   saveDownloadLocation,
   saveDownloadUnit,
   saveFontLevel,
+  saveAppFontLevel,
+  saveAppLineSpacing,
+  saveTextFontLevel,
+  saveTextLineSpacing,
   saveLastRead,
   saveLineSpacing,
   saveNightMode,
@@ -142,6 +152,10 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const [fontLevel, setFontLevel] = useState(loadFontLevel);
   const [lineSpacing, setLineSpacing] = useState(loadLineSpacing);
+  const [appFontLevel, setAppFontLevel] = useState(loadAppFontLevel);
+  const [appLineSpacing, setAppLineSpacing] = useState(loadAppLineSpacing);
+  const [textFontLevel, setTextFontLevel] = useState(loadTextFontLevel);
+  const [textLineSpacing, setTextLineSpacing] = useState(loadTextLineSpacing);
   const [nightMode, setNightMode] = useState(loadNightMode);
   const [reciterId, setReciterId] = useState(loadReciterId);
   const [riwayahId, setRiwayahId] = useState(() => resolveRiwayahId(loadReciterId(), loadRiwayahId()));
@@ -404,6 +418,34 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
     saveLineSpacing(level);
   }, []);
 
+  const changeAppFontLevel = useCallback((level: number) => {
+    setAppFontLevel(level);
+    saveAppFontLevel(level);
+  }, []);
+
+  const changeAppLineSpacing = useCallback((level: number) => {
+    setAppLineSpacing(level);
+    saveAppLineSpacing(level);
+  }, []);
+
+  const changeTextFontLevel = useCallback((level: number) => {
+    setTextFontLevel(level);
+    saveTextFontLevel(level);
+  }, []);
+
+  const changeTextLineSpacing = useCallback((level: number) => {
+    setTextLineSpacing(level);
+    saveTextLineSpacing(level);
+  }, []);
+
+  useEffect(() => {
+    const appScale = FONT_SCALES[appFontLevel];
+    document.documentElement.style.setProperty('--app-scale', String(appScale));
+    document.documentElement.style.fontSize = `${16 * appScale}px`;
+    document.documentElement.style.setProperty('--text-scale', String(FONT_SCALES[textFontLevel]));
+    document.documentElement.style.setProperty('--text-line-height', String(LINE_SPACING_SCALES[textLineSpacing]));
+  }, [appFontLevel, textFontLevel, textLineSpacing]);
+
   const changeNightMode = useCallback((enabled: boolean) => {
     setNightMode(enabled);
     saveNightMode(enabled);
@@ -601,7 +643,15 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
           active={activeTab === 'settings'}
           fontLevel={fontLevel}
           lineSpacing={lineSpacing}
+          appFontLevel={appFontLevel}
+          appLineSpacing={appLineSpacing}
+          textFontLevel={textFontLevel}
+          textLineSpacing={textLineSpacing}
           onLineSpacingChange={changeLineSpacing}
+          onAppFontLevelChange={changeAppFontLevel}
+          onAppLineSpacingChange={changeAppLineSpacing}
+          onTextFontLevelChange={changeTextFontLevel}
+          onTextLineSpacingChange={changeTextLineSpacing}
           nightMode={nightMode}
           recitation={recitation}
           quranFont={quranFont}

@@ -5,6 +5,8 @@
 
 :root {
   color-scheme: light;
+  --text-scale: 1;
+  --text-line-height: 1.6;
   --bg: #f5f1e8;
   --surface: #fffdf8;
   --surface-2: #faf6ed;
@@ -7643,3 +7645,5 @@ html[data-contrast="high"] .soft-btn {
   direction: rtl;
   text-align: right;
 }
+
+p { line-height: var(--text-line-height, 1.6); zoom: var(--text-scale, 1); }
