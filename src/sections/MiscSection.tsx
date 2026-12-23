@@ -669,7 +669,9 @@ export function MiscSection({ active }: { active: boolean }) {
                                 <span className="mafatih-search-kind">
                                   {result.kind === 'title' ? 'عنوان' : 'نص'}
                                 </span>
-                                <span className="mafatih-search-title">{result.title}</span>
+                                <span className="mafatih-search-title">
+                                  {highlightText(result.title, crossQuery)}
+                                </span>
                                 <span className="mafatih-toc-page">صفحة {formatNumber(result.page)}</span>
                               </span>
                               {result.kind === 'text' && result.snippet && (

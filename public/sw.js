@@ -1,7 +1,7 @@
 // Offline cache for the app shell, including the Quran corpus chunks.
 // Audio downloads use their own sakina-audio-* caches and are never touched here.
 const SHELL_CACHE_PREFIX = 'sakina-shell-';
-const SHELL_CACHE = SHELL_CACHE_PREFIX + 'v4';
+const SHELL_CACHE = SHELL_CACHE_PREFIX + 'v5';
 const AUDIO_CACHE_PREFIX = 'sakina-audio-';
 
 function isAudioCache(name) {
@@ -36,7 +36,7 @@ function collectManifestFiles(manifest, key, seen, out) {
   for (const dep of entry.dynamicImports || []) collectManifestFiles(manifest, dep, seen, out);
 }
 
-// Bundled data files (tafsir JSONZ, Mafatih book) written by the build.
+// Bundled data files (tafsir JSONZ, Mafatih and Nahj books) written by the build.
 async function fetchOfflineAssets() {
   try {
     const response = await fetch('/offline-precache.json', { cache: 'no-store' });

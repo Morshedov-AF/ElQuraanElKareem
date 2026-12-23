@@ -856,13 +856,23 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [settings]);
 
-  // Schedule reminders for hifz items that are due.
+  // Schedule reminders for hifz items that are due, and reschedule when hifz data changes.
   useEffect(() => {
     if (!hifzNotificationsSupported()) return;
-    const timer = window.setTimeout(() => {
-      void syncHifzNotifications();
-    }, 350);
-    return () => window.clearTimeout(timer);
+    let timer: number | null = null;
+    const schedule = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void syncHifzNotifications();
+      }, 350);
+    };
+    schedule();
+    const onChange = () => schedule();
+    window.addEventListener('sakina:hifz-changed', onChange);
+    return () => {
+      window.removeEventListener('sakina:hifz-changed', onChange);
+      if (timer) window.clearTimeout(timer);
+    };
   }, []);
 
   // Android hardware back button and incoming links.

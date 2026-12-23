@@ -1,5 +1,5 @@
 // Lists bundled assets that must be precached for a cold-start offline read:
-// every tafsir/translation JSONZ file and the Mafatih book text.
+// every tafsir/translation JSONZ file, the Mafatih book text and the Nahj book text.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -15,8 +15,10 @@ export function collectOfflineAssets(root = process.cwd()) {
       }
     }
   }
-  if (existsSync(join(root, 'public', 'mafatih', 'book.json'))) {
-    assets.push('/mafatih/book.json');
+  for (const book of ['mafatih', 'nahj']) {
+    if (existsSync(join(root, 'public', book, 'book.json'))) {
+      assets.push(`/${book}/book.json`);
+    }
   }
   return assets.sort();
 }

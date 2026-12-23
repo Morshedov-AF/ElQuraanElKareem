@@ -74,7 +74,8 @@ async function ensureChannel() {
 async function runSync(): Promise<HifzNotificationSyncResult> {
   const items = loadHifz();
   const now = Date.now();
-  const due = items.filter((item) => item.due <= now);
+  // Schedule every saved item at its own due time, including future ones.
+  const due = items;
   try {
     const pending = await LocalNotifications.getPending();
     const ours = pending.notifications.filter(
@@ -96,13 +97,13 @@ async function runSync(): Promise<HifzNotificationSyncResult> {
 
     await ensureChannel();
 
-    const notifications: LocalNotificationSchema[] = due.map((item, index) => ({
-      id: ID_BASE + index,
+    const notifications: LocalNotificationSchema[] = due.map((item) => ({
+      id: ID_BASE + item.surah * 1000 + item.ayah,
       title: 'مراجعة الحفظ',
       body: `آية ${item.ayah} من سورة ${item.surah} مستحقة للمراجعة`,
       channelId: CHANNEL_ID,
       autoCancel: true,
-      schedule: { at: new Date(now + 1000 + index), allowWhileIdle: true },
+      schedule: { at: new Date(Math.max(item.due, now + 1000)), allowWhileIdle: true },
       extra: { kind: EXTRA_KIND, surah: item.surah, ayah: item.ayah },
     }));
 

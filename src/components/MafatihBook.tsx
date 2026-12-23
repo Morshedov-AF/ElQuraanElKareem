@@ -253,7 +253,9 @@ export function MafatihBook({
                         <span className="mafatih-search-kind">
                           {result.kind === 'title' ? 'عنوان' : 'نص'}
                         </span>
-                        <span className="mafatih-search-title">{result.title}</span>
+                        <span className="mafatih-search-title">
+                          {highlightText(result.title, deferredQuery)}
+                        </span>
                         <span className="mafatih-toc-page">صفحة {formatNumber(result.page)}</span>
                       </span>
                       {result.kind === 'text' && result.snippet && (
@@ -435,7 +437,7 @@ export function MafatihBook({
 
       <header className="mafatih-page-head">
         <span className="mafatih-chapter-label">{located.chapter}</span>
-        <h3 className="mafatih-page-title">{located.title}</h3>
+        <h3 className="mafatih-page-title">{highlightText(located.title, highlight)}</h3>
       </header>
 
       <div className="mafatih-body" style={{ fontSize: `${[0.9, 1, 1.15, 1.3][fontSize]}em` }}>

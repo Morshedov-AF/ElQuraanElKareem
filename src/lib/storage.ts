@@ -165,6 +165,9 @@ export function loadHifz(): HifzItem[] {
 
 export function saveHifz(items: HifzItem[]) {
   writeJson(HIFZ_KEY, items);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('sakina:hifz-changed'));
+  }
 }
 
 /** Loads the last ayah read on this device. Falls back to the older surah-only key. */
