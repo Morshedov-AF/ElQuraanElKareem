@@ -10,3 +10,9 @@ shots
 .env
 .env.local
 .env.*.local
+
+# Generated build/deploy output
+deploy/
+android/build/
+android/app/build/
+android/.gradle/
