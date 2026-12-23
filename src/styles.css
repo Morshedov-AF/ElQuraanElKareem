@@ -7478,7 +7478,7 @@ button:disabled {
 .mafatih-search-kind { flex-shrink: 0; padding: 1px 7px; border-radius: 999px; background: var(--green-soft); color: var(--green-deep); font-size: 0.68rem; font-weight: 600; }
 .mafatih-search-title { flex: 1; min-width: 0; font-weight: 600; }
 .mafatih-search-snippet { display: block; color: var(--muted); font-family: var(--quran-font); font-size: 0.95rem; line-height: 1.85; overflow-wrap: anywhere; }
-.mafatih-match { background: var(--gold-soft, #f7e9c8); color: var(--green-deep); border-radius: 4px; padding: 0 2px; font-weight: 700; }
+.mafatih-match { background: var(--gold-soft, #f7e9c8); color: var(--green-deep); border-radius: 4px; padding: 1px 2px; font-weight: 700; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 @media (max-width: 520px) {
   .mafatih-card { padding: 10px 10px 12px; }
   .mafatih-body { font-size: 1.18rem; line-height: 2; }
