@@ -229,12 +229,12 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
         {searchQuery.trim().length >= 2 && (
           <div className="mafatih-search-results" aria-live="polite">
             {searching ? (
-              <p className="mafatih-search-hint">جارٍ البحث…</p>
+              <p className="mafatih-search-hint app-instruction">جارٍ البحث…</p>
             ) : searchResults.length === 0 ? (
-              <p className="mafatih-search-hint">لا توجد نتائج.</p>
+              <p className="mafatih-search-hint app-instruction">لا توجد نتائج.</p>
             ) : (
               <>
-                <p className="mafatih-search-hint">{formatNumber(searchResults.length)} نتيجة</p>
+                <p className="mafatih-search-hint app-instruction">{formatNumber(searchResults.length)} نتيجة</p>
                 <ol className="mafatih-search-list">
                   {searchResults.map((r) => (
                     <li key={r.surah}>
@@ -428,12 +428,12 @@ function MultiTafsirSearch({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: n
       {query.trim().length >= 2 && (
         <div className="mafatih-search-results" aria-live="polite">
           {searching ? (
-            <p className="mafatih-search-hint">جارٍ البحث…</p>
+            <p className="mafatih-search-hint app-instruction">جارٍ البحث…</p>
           ) : results.length === 0 ? (
-            <p className="mafatih-search-hint">لا توجد نتائج.</p>
+            <p className="mafatih-search-hint app-instruction">لا توجد نتائج.</p>
           ) : (
             <>
-              <p className="mafatih-search-hint">{formatNumber(results.length)} نتيجة</p>
+              <p className="mafatih-search-hint app-instruction">{formatNumber(results.length)} نتيجة</p>
               <ol className="mafatih-search-list">
                 {results.slice(0, 100).map((r, i) => (
                   <li key={`${r.edition}-${r.surah}-${i}`}>

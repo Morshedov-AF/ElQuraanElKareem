@@ -208,7 +208,7 @@ export function MafatihBook({
         autoComplete="off"
       />
       {query.trim().length === 1 && (
-        <p className="mafatih-search-hint">اكتب حرفين على الأقل للبحث.</p>
+        <p className="mafatih-search-hint app-instruction">اكتب حرفين على الأقل للبحث.</p>
       )}
       {query.trim().length >= 2 && (
         <div className="mafatih-search-results" aria-live="polite">
@@ -228,10 +228,10 @@ export function MafatihBook({
             </select>
           </div>
           {visibleResults.length === 0 ? (
-            <p className="mafatih-search-hint">لا توجد نتائج مطابقة.</p>
+            <p className="mafatih-search-hint app-instruction">لا توجد نتائج مطابقة.</p>
           ) : (
             <>
-              <p className="mafatih-search-hint">
+              <p className="mafatih-search-hint app-instruction">
                 {formatNumber(visibleResults.length)} نتيجة
                 {results.length >= 60 ? ' (أول 60 نتيجة)' : ''}
               </p>
@@ -311,7 +311,7 @@ export function MafatihBook({
             <p className="tafsir-book-author">الإصدار {book.version}</p>
           )}
           {book.updateNotes && (
-            <p className="mafatih-search-hint">{book.updateNotes}</p>
+            <p className="mafatih-search-hint app-instruction">{book.updateNotes}</p>
           )}
           <p className="misc-lead">
             فهرس الكتاب: اختر بابًا أو عنوانًا للانتقال إلى صفحته. يمكنك أيضًا البحث أو الانتقال برقم الصفحة.

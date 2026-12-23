@@ -766,7 +766,7 @@ export function SettingsSection({
               </div>
             </header>
             {!isCloudConfigured() ? (
-              <p className="mafatih-search-hint">
+              <p className="mafatih-search-hint app-instruction">
                 غير مُعدّ: أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY في ملف .env.
               </p>
             ) : cloudUserState ? (
@@ -814,14 +814,14 @@ export function SettingsSection({
                   </button>
                 </div>
                 {cloudNeedsConfirm && (
-                  <p className="mafatih-search-hint">
+                  <p className="mafatih-search-hint app-instruction">
                     الحساب غير مُؤكَّد. افتح رسالة التأكيد في بريدك أو اضغط «إعادة إرسال التأكيد».
                   </p>
                 )}
               </>
             )}
-            {cloudStatus && <p className="mafatih-search-hint">{cloudStatus}</p>}
-            <p className="mafatih-search-hint" style={{ marginTop: 8 }}>
+            {cloudStatus && <p className="mafatih-search-hint app-instruction">{cloudStatus}</p>}
+            <p className="mafatih-search-hint app-instruction" style={{ marginTop: 8 }}>
               أنشئ جدول user_data (user_id uuid, payload jsonb, updated_at timestamptz) مع RLS.
             </p>
           </section>

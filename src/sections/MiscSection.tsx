@@ -624,17 +624,17 @@ export function MiscSection({ active }: { active: boolean }) {
                 autoComplete="off"
               />
               {crossQuery.trim().length === 1 && (
-                <p className="mafatih-search-hint">اكتب حرفين على الأقل للبحث.</p>
+                <p className="mafatih-search-hint app-instruction">اكتب حرفين على الأقل للبحث.</p>
               )}
               {crossQuery.trim().length >= 2 && (
                 <div className="mafatih-search-results" aria-live="polite">
                   {crossLoading ? (
-                    <p className="mafatih-search-hint">جارٍ البحث…</p>
+                    <p className="mafatih-search-hint app-instruction">جارٍ البحث…</p>
                   ) : crossResults.length === 0 ? (
-                    <p className="mafatih-search-hint">لا توجد نتائج مطابقة.</p>
+                    <p className="mafatih-search-hint app-instruction">لا توجد نتائج مطابقة.</p>
                   ) : (
                     <>
-                      <p className="mafatih-search-hint">
+                      <p className="mafatih-search-hint app-instruction">
                         {formatNumber(crossResults.length)} نتيجة
                       </p>
                       <ol className="mafatih-search-list">
