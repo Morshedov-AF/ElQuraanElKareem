@@ -87,9 +87,6 @@ export function PrayerSettingsView() {
   const todayOffset = resolveOffset(settings, locationToday(settings));
   const systemZone = getSystemTimeZoneName();
   const nativeNotifications = notificationsSupported();
-  const androidDevice =
-    Capacitor.getPlatform() === 'android' ||
-    (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent));
 
   const setSettings = (
     updater: Partial<PrayerSettings> | ((current: PrayerSettings) => PrayerSettings),
@@ -201,8 +198,8 @@ export function PrayerSettingsView() {
 
         <section className="pt-card card" aria-labelledby="pt-backup-title">
           <header className="pt-card-head">
-            <h2 id="pt-backup-title">ملف PrayerMethods.json</h2>
-            <p>صدّر إعداداتك أو استوردها من ملف. يشمل الملف الموقع والطريقة والهوامش والتنبيهات.</p>
+            <h2 id="pt-backup-title">إستراد/تصدير</h2>
+            <p>إسم الملف (PrayerMethods) و يشمل الملف الموقع والطريقة والهوامش والتنبيهات.</p>
           </header>
           <div className="pt-button-row">
             <button
@@ -313,10 +310,6 @@ export function PrayerSettingsView() {
         <section className="pt-card card" aria-labelledby="pt-location-title">
           <header className="pt-card-head">
             <h2 id="pt-location-title">الموقع والتوقيت</h2>
-            <p>
-              حدّث الموقع عبر GPS أو أدخل الإحداثيات والارتفاع يدوياً. الموقع الحالي:{' '}
-              <strong>{settings.city}</strong>
-            </p>
           </header>
 
           <div className="pt-button-row">
@@ -329,6 +322,8 @@ export function PrayerSettingsView() {
               {gpsBusy ? 'جارٍ تحديد الموقع…' : 'تحديث الموقع عبر GPS'}
             </button>
           </div>
+
+          <h3 className="pt-subtitle">يدويا</h3>
 
           <div className="pt-grid-3">
             <NumberField
@@ -430,7 +425,6 @@ export function PrayerSettingsView() {
         <section className="pt-card card" aria-labelledby="pt-display-title">
           <header className="pt-card-head">
             <h2 id="pt-display-title">العرض والتنبيهات وهوامش الاحتياط</h2>
-            <p>اختر شكل الوقت والأرقام، وفعّل العدّ التنازلي وتنبيهات الصلوات.</p>
           </header>
 
           <div className="pt-subgroup">
@@ -510,11 +504,6 @@ export function PrayerSettingsView() {
             {nativeNotifications && (
               <p className="pt-note">
                 تُجدول التذكيرات على أندرويد حسب الهوامش المختارة، وتُعاد جدولتها عند فتح التطبيق أو تغيّر التوقيت.
-              </p>
-            )}
-            {!nativeNotifications && !androidDevice && (
-              <p className="pt-note">
-                التذكيرات المحلية تعمل في تطبيق أندرويد. التبديلات أدناه محفوظة وتُستخدم هناك.
               </p>
             )}
             <ul className="pt-switch-list">

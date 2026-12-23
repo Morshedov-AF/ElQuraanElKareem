@@ -222,6 +222,15 @@ export function SunIcon(props: IconProps) {
   );
 }
 
+export function SnowIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 2v20M2 12h20M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" />
+      <circle cx="12" cy="12" r="2" />
+    </Svg>
+  );
+}
+
 export function ShareIcon(props: IconProps) {
   return (
     <Svg {...props}>

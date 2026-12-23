@@ -4,7 +4,6 @@ import { countTermsInCorpus, quran } from '../lib/corpus';
 import type { TermCountSummary } from '../lib/corpus';
 import { EXTRA_MORPHOLOGY_SWITCHES } from '../lib/morphology';
 import {
-  SEARCH_EXCLUSION_LABELS,
   SEARCH_EXCLUSION_OPTIONS,
   WORD_TYPE_LABELS,
   WORD_TYPE_OPTIONS,
@@ -74,18 +73,6 @@ const FONT_LEVEL_NAMES = ['صغير', 'عادي', 'كبير', 'أكبر', 'ال�
 const LINE_SPACING_NAMES = ['مضغوط', 'عادي', 'واسع', 'الأوسع'];
 /** Words shown in the extra-rule panel so the effect of each rule is visible. */
 const RULE_PREVIEW_WORDS = ['من', 'قال', 'علم', 'يد'];
-
-function RuleCounts({ counts }: { counts: TermCountSummary[] }) {
-  return (
-    <span className="morph-counts">
-      {counts.map((item) => (
-        <span key={item.word} className="morph-count">
-          <b>{item.word}</b> {formatNumber(item.occurrences)}
-        </span>
-      ))}
-    </span>
-  );
-}
 
 export function SettingsSection({
   active,
@@ -398,11 +385,13 @@ export function SettingsSection({
           <section className="settings-card card" aria-labelledby="settings-font-title">
             <header className="settings-head">
               <div>
-                <h2 id="settings-font-title">حجم الخط</h2>
-                <p>كبّر أو صغّر نص القرآن في صفحة القراءة.</p>
+                <h2 id="settings-font-title">حجم خط التطبيق</h2>
+                <p>كبّر أو صغّر نص التطبيق دون تغيير خط النصوص.</p>
               </div>
             </header>
-            <div className="font-controls" role="group" aria-label="حجم خط المصحف">
+            <div className="font-row">
+              <span className="font-row-label">الخط:</span>
+              <div className="font-controls" role="group" aria-label="حجم خط التطبيق">
               <button
                 type="button"
                 className="font-btn"
@@ -425,7 +414,10 @@ export function SettingsSection({
                 <span aria-hidden="true">أ+</span>
               </button>
             </div>
-            <div className="font-controls" role="group" aria-label="تباعد أسطر المصحف" style={{ marginTop: 8 }}>
+            </div>
+            <div className="font-row">
+              <span className="font-row-label">المسافة:</span>
+              <div className="font-controls" role="group" aria-label="تباعد أسطر التطبيق" style={{ marginTop: 8 }}>
               <button
                 type="button"
                 className="font-btn"
@@ -447,6 +439,68 @@ export function SettingsSection({
               >
                 <span aria-hidden="true">+</span>
               </button>
+            </div>
+            </div>
+          </section>
+
+          <section className="settings-card card" aria-labelledby="settings-text-font-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-text-font-title">حجم خط النصوص</h2>
+                <p>كبّر أو صغّر نصوص التطبيق دون تغيير خط المصحف.</p>
+              </div>
+            </header>
+            <div className="font-row">
+              <span className="font-row-label">الخط:</span>
+              <div className="font-controls" role="group" aria-label="حجم خط النصوص">
+                <button
+                  type="button"
+                  className="font-btn"
+                  onClick={() => changeFontLevel(-1)}
+                  disabled={fontLevel === 0}
+                  aria-label="تصغير خط النصوص"
+                >
+                  <span aria-hidden="true">أ−</span>
+                </button>
+                <span className="font-level" aria-live="polite">
+                  {FONT_LEVEL_NAMES[fontLevel]}
+                </span>
+                <button
+                  type="button"
+                  className="font-btn"
+                  onClick={() => changeFontLevel(1)}
+                  disabled={fontLevel === FONT_SCALES.length - 1}
+                  aria-label="تكبير خط النصوص"
+                >
+                  <span aria-hidden="true">أ+</span>
+                </button>
+              </div>
+            </div>
+            <div className="font-row">
+              <span className="font-row-label">المسافة:</span>
+              <div className="font-controls" role="group" aria-label="تباعد أسطر النصوص" style={{ marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="font-btn"
+                  onClick={() => changeLineSpacing(-1)}
+                  disabled={lineSpacing === 0}
+                  aria-label="تقليل تباعد الأسطر"
+                >
+                  <span aria-hidden="true">−</span>
+                </button>
+                <span className="font-level" aria-live="polite">
+                  {LINE_SPACING_NAMES[lineSpacing]}
+                </span>
+                <button
+                  type="button"
+                  className="font-btn"
+                  onClick={() => changeLineSpacing(1)}
+                  disabled={lineSpacing === LINE_SPACING_SCALES.length - 1}
+                  aria-label="زيادة تباعد الأسطر"
+                >
+                  <span aria-hidden="true">+</span>
+                </button>
+              </div>
             </div>
           </section>
 
@@ -521,7 +575,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-notif-title">تذكير يومي</h2>
-                <p>تذكير بورد القراءة (يعمل أثناء فتح التطبيق).</p>
+                <p>تذكير بورد القراءة.</p>
               </div>
             </header>
             <div className="khatm-row">
@@ -567,6 +621,22 @@ export function SettingsSection({
                   </button>
                 );
               })}
+            </div>
+            <div className="font-row" style={{ marginTop: 10 }}>
+              <span className="font-row-label">الخط:</span>
+              <div className="font-controls" role="group" aria-label="حجم خط المصحف">
+                <button type="button" className="font-btn" onClick={() => changeFontLevel(-1)} disabled={fontLevel === 0} aria-label="تصغير خط المصحف"><span aria-hidden="true">أ−</span></button>
+                <span className="font-level" aria-live="polite">{FONT_LEVEL_NAMES[fontLevel]}</span>
+                <button type="button" className="font-btn" onClick={() => changeFontLevel(1)} disabled={fontLevel === FONT_SCALES.length - 1} aria-label="تكبير خط المصحف"><span aria-hidden="true">أ+</span></button>
+              </div>
+            </div>
+            <div className="font-row">
+              <span className="font-row-label">المسافة:</span>
+              <div className="font-controls" role="group" aria-label="تباعد أسطر المصحف" style={{ marginTop: 8 }}>
+                <button type="button" className="font-btn" onClick={() => changeLineSpacing(-1)} disabled={lineSpacing === 0} aria-label="تقليل تباعد الأسطر"><span aria-hidden="true">−</span></button>
+                <span className="font-level" aria-live="polite">{LINE_SPACING_NAMES[lineSpacing]}</span>
+                <button type="button" className="font-btn" onClick={() => changeLineSpacing(1)} disabled={lineSpacing === LINE_SPACING_SCALES.length - 1} aria-label="زيادة تباعد الأسطر"><span aria-hidden="true">+</span></button>
+              </div>
             </div>
           </section>
 
@@ -760,7 +830,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-reciter-title">القارئ والرواية</h2>
-                <p>اختر من يتلو القرآن في قسم الاستماع، ثم اختر الرواية التي يتلو بها.</p>
+                <p>اختر من يتلو القرآن، ثم اختر الرواية التي يتلو بها.</p>
               </div>
             </header>
             <div className="reciter-fields">
@@ -825,12 +895,6 @@ export function SettingsSection({
       {activeTab === 'search' && (
         <div id="settings-panel-search" role="tabpanel" aria-labelledby="settings-tab-search">
           <section className="settings-card card settings-wide" aria-labelledby="settings-search-title">
-            <header className="settings-head">
-              <div>
-                <h2 id="settings-search-title">خيارات البحث</h2>
-                <p>اختر طريقة المطابقة في صفحة البحث. وأنواع الكلمات في البطاقة أدناه.</p>
-              </div>
-            </header>
             <div className="search-options-block">
               <div className="search-options-row">
                 <div className="search-options-text">
@@ -953,9 +1017,6 @@ export function SettingsSection({
             </ul>
             {searchOptions.exclude.length > 0 && (
               <div className="search-options-actions">
-                <p className="morph-note search-options-note">
-                  المستبعد حاليًا: {searchOptions.exclude.map((id) => SEARCH_EXCLUSION_LABELS[id]).join('، ')}.
-                </p>
                 <button
                   type="button"
                   className="soft-btn"
@@ -998,12 +1059,7 @@ export function SettingsSection({
                           <span className="morph-switch-knob" aria-hidden="true" />
                         </button>
                       </div>
-                      <div className="morph-rule-counts">
-                        <span className="morph-count-label">عند التشغيل</span>
-                        <RuleCounts counts={item.whenOn} />
-                        <span className="morph-count-label">عند الإيقاف</span>
-                        <RuleCounts counts={item.whenOff} />
-                      </div>
+
                     </li>
                   ))}
                 </ul>

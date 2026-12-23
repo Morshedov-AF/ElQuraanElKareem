@@ -13,6 +13,7 @@ import { exportYearCsv } from '../lib/prayerFiles';
 import { exportPrayerYearPdf } from '../lib/islamicPdf';
 import { useToast } from '../hooks/useToast';
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/Icons';
+import { Fold } from '../components/Fold';
 
 interface YearRow {
   month: number;
@@ -145,47 +146,49 @@ export function PrayerYearView() {
           </div>
         </section>
 
-        <section className="pt-year-table-card card" aria-label="جدول أوقات الصلاة للسنة">
-          <div className="table-scroll">
-            <table className="pt-year-table">
-              <thead>
-                <tr>
-                  <th scope="col">اليوم</th>
-                  <th scope="col">التاريخ</th>
-                  {PRAYER_KEYS.map((key) => (
-                    <th key={key} scope="col">
-                      {PRAYER_NAMES_AR[key]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              {MONTHS_AR.map((monthName, index) => {
-                const month = index + 1;
-                const monthRows = rows.filter((row) => row.month === month);
-                if (monthRows.length === 0) return null;
-                return (
-                  <tbody key={month}>
-                    <tr className="pt-year-month-row">
-                      <th colSpan={2 + PRAYER_KEYS.length} scope="colgroup">
-                        {monthName} {localizeDigits(year, digits)}
-                      </th>
-                    </tr>
-                    {monthRows.map((row) => (
-                      <tr key={`${row.month}-${row.day}`}>
-                        <td>{row.weekday}</td>
-                        <td>{row.dateLabel}</td>
+        <section className="pt-year-accordions" aria-label="أوقات الصلاة حسب الشهر">
+          {MONTHS_AR.map((monthName, index) => {
+            const month = index + 1;
+            const monthRows = rows.filter((row) => row.month === month);
+            if (monthRows.length === 0) return null;
+            const currentMonth = locationToday(settings).month;
+            return (
+              <Fold
+                key={month}
+                title={`${monthName} ${localizeDigits(year, digits)}`}
+                defaultOpen={month === currentMonth}
+              >
+                <div className="table-scroll">
+                  <table className="pt-year-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">اليوم</th>
+                        <th scope="col">اليوم</th>
                         {PRAYER_KEYS.map((key) => (
-                          <td key={key} className="pt-year-time">
-                            {row.times[key]}
-                          </td>
+                          <th key={key} scope="col">
+                            {PRAYER_NAMES_AR[key]}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                );
-              })}
-            </table>
-          </div>
+                    </thead>
+                    <tbody>
+                      {monthRows.map((row) => (
+                        <tr key={`${row.month}-${row.day}`}>
+                          <td>{row.weekday}</td>
+                          <td>{row.dateLabel}</td>
+                          {PRAYER_KEYS.map((key) => (
+                            <td key={key} className="pt-year-time">
+                              {row.times[key]}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Fold>
+            );
+          })}
         </section>
       </div>
 

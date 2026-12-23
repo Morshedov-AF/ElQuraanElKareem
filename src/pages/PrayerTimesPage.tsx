@@ -24,7 +24,7 @@ import {
 import { exportYearCsv } from '../lib/prayerFiles';
 import { exportPrayerYearPdf } from '../lib/islamicPdf';
 import { useToast } from '../hooks/useToast';
-import { ChevronLeftIcon, ChevronRightIcon } from '../components/Icons';
+import { ChevronLeftIcon, ChevronRightIcon, SunIcon, SnowIcon } from '../components/Icons';
 
 /** Daily prayer schedule, shown in the «مواقيت الصلاة» tab of the «الأذان» page. */
 export function PrayerTimesView() {
@@ -89,15 +89,16 @@ export function PrayerTimesView() {
         <section className="pt-hero card" aria-labelledby="pt-city-title">
           <div className="pt-hero-top">
             <div className="pt-hero-loc">
-              <h1 id="pt-city-title">{settings.city}</h1>
+              <h1 id="pt-city-title">
+                {settings.city} {method.nameAr}/{settings.asrJuristic === 'hanafi' ? 'حنفي' : 'قياسي'}
+              </h1>
             </div>
             <div className="pt-badges">
-              <span className="pt-badge pt-badge-green">
-                وفق حساب {method.nameAr} و العصر{' '}
-                {settings.asrJuristic === 'hanafi' ? 'حنفي' : 'قياسي'}
-              </span>
-              <span className="pt-badge pt-badge-gold">
-                {offset.dstActive ? 'توقيت صيفي' : 'توقيت شتوي'}
+              {offset.dstActive ? (
+                <span className="pt-badge pt-badge-gold">توقيت صيفي</span>
+              ) : null}
+              <span className="pt-season-icon" aria-hidden="true">
+                {offset.dstActive ? <SunIcon size={22} /> : <SnowIcon size={22} />}
               </span>
             </div>
           </div>
@@ -206,25 +207,13 @@ export function PrayerTimesView() {
                     </div>
                   </div>
                   <div className="pt-row-time">
-                    {entry.marginMinutes !== 0 && (
-                      <span
-                        className="pt-margin"
-                        dir="ltr"
-                        title={`هامش احتياط ${entry.marginMinutes} دقيقة`}
-                      >
-                        {formatMarginBadge(entry.marginMinutes, digits)}
-                      </span>
-                    )}
-                    <span className="pt-final-time">
-                      {formatClock(entry.finalMinutes, hours12, digits)}
+                    <span className="pt-final-time" dir="ltr">
+                      {formatClock(entry.finalMinutes, hours12, digits)}{' '}
+                      {entry.marginMinutes !== 0
+                        ? formatMarginBadge(entry.marginMinutes, digits)
+                        : ''}
                     </span>
                   </div>
-                </div>
-                <div className="pt-row-sub">
-                  <span>
-                    الوقت الأساسي المحسوب:{' '}
-                    <bdi>{formatClock(entry.baseMinutes, hours12, digits)}</bdi>
-                  </span>
                 </div>
                 {isNext && settings.showCountdown && next && (
                   <div className="pt-row-countdown">

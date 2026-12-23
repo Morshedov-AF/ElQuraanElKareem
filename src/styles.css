@@ -951,6 +951,21 @@ button:disabled {
   gap: 4px;
 }
 
+.font-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.font-row-label {
+  min-width: 52px;
+  color: var(--green-deep);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
 .font-btn {
   display: inline-flex;
   align-items: center;
@@ -5405,6 +5420,7 @@ button:disabled {
 }
 
 .pt-hero {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -5423,6 +5439,16 @@ button:disabled {
 
 .pt-hero-loc {
   min-width: 0;
+}
+
+.pt-season-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  color: var(--green-deep);
 }
 
 .pt-hero-loc h1 {
