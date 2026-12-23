@@ -13,7 +13,7 @@
     "fetch-data": "node scripts/fetch-quran.mjs",
     "fetch-tafsir": "node scripts/fetch-tafsir.mjs && node scripts/build-tafsir-index.mjs",
     "fetch-mushaf-meta": "node scripts/fetch-mushaf-meta.mjs",
-    "test": "npx tsx --test tests/run.test.ts"
+    "test": "npx tsx --test --experimental-test-module-mocks tests/*.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

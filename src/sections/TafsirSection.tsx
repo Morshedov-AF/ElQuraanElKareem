@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchTafsirSurah, fetchTafsirIndex, TAFSIR_EDITIONS, type TafsirSurah } from '../lib/tafsirFetch';
 import { formatNumber } from '../lib/arabic';
 import { quran } from '../lib/corpus';
+import { normalizeArabic } from '../lib/tafsirSearch.js';
 import { loadHifz, saveHifz, type HifzItem } from '../lib/storage';
 import { Fold } from '../components/Fold';
 import { SectionTabs } from '../components/SectionTabs';
@@ -113,26 +114,6 @@ function TafsirSurahBody({ edition, surah }: { edition: string; surah: number })
       })}
     </div>
   );
-}
-
-/** Normalizes Arabic text for search and returns a map from normalized indices to original indices. */
-function normalizeArabic(value: string): { text: string; map: number[] } {
-  let out = '';
-  const map: number[] = [];
-  for (let i = 0; i < value.length; i += 1) {
-    const ch = value[i];
-    if (/[\u064B-\u065F\u0670]/.test(ch)) continue;
-    let folded = ch;
-    if ('أإآٱ'.includes(ch)) folded = 'ا';
-    else if (ch === 'ة') folded = 'ه';
-    else if (ch === 'ى' || ch === 'ئ') folded = 'ي';
-    folded = folded.toLowerCase();
-    for (const c of folded) {
-      out += c;
-      map.push(i);
-    }
-  }
-  return { text: out, map };
 }
 
 /** Cached joined tafsir text for one edition, shared across searches. */
