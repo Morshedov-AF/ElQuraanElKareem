@@ -136,10 +136,26 @@ async function renderAyahImage(ayahText: string, surahName: string, ayahNum: num
   let current = '';
   for (const word of words) {
     const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width <= maxWidth) current = test;
-    else {
+    if (ctx.measureText(test).width <= maxWidth) {
+      current = test;
+    } else {
       if (current) lines.push(current);
-      current = word;
+      // Wrap an over-long word by characters so it never overflows the canvas.
+      if (ctx.measureText(word).width > maxWidth) {
+        let chunk = '';
+        for (const ch of word) {
+          const t = chunk + ch;
+          if (ctx.measureText(t).width <= maxWidth) chunk = t;
+          else {
+            if (chunk) lines.push(chunk);
+            chunk = ch;
+          }
+        }
+        if (chunk) lines.push(chunk);
+        current = '';
+      } else {
+        current = word;
+      }
     }
   }
   if (current) lines.push(current);
@@ -171,6 +187,7 @@ async function renderAyahImage(ayahText: string, surahName: string, ayahNum: num
   c.fillStyle = '#1a1a1a';
   c.font = font;
   c.textAlign = 'right';
+  c.direction = 'rtl';
   let y = padding + 110;
   for (const line of lines) {
     c.fillText(line, width - padding, y);
@@ -180,6 +197,7 @@ async function renderAyahImage(ayahText: string, surahName: string, ayahNum: num
   c.fillStyle = '#6b6b6b';
   c.font = '24px "IBM Plex Sans Arabic", sans-serif';
   c.textAlign = 'center';
+  c.direction = 'rtl';
   c.fillText('القرآن الكريم', width / 2, height - padding + 10);
 
   return await new Promise<Blob>((resolve, reject) => {
