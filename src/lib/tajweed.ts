@@ -13,12 +13,48 @@ const engine = new Tajweed(rules as any);
 
 const cache = new Map<string, string>();
 
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+/**
+ * Allow only the span tags that `toHtml` produces, in the exact shape it
+ * produces them. Anything else (or a stray `<`/`>`) is dropped by falling
+ * back to the fully escaped plain text, so the Quran text can never be
+ * interpreted as markup.
+ */
+function sanitizeTajweedHtml(html: string, fallbackText: string): string {
+  const fallback = escapeHtml(fallbackText);
+  const tags = html.match(/<\/?[^>]+>/g) ?? [];
+  for (const tag of tags) {
+    if (tag === '</span>') continue;
+    const ok =
+      /^<span class="tajweed" data-rule="[^"]*" data-topic="[^"]*" style="color:[^"]*" title="[^"]*" aria-label="[^"]*">$/.test(
+        tag,
+      );
+    if (!ok) return fallback;
+  }
+  // No unescaped angle brackets may remain outside of the allowed tags.
+  if (/[<>]/.test(html.replace(/<\/?[^>]+>/g, ''))) return fallback;
+  return html;
+}
+
 /** Returns HTML with tajweed colour spans for one ayah's Uthmani text. */
 export function tajweedHtml(text: string): string {
   const cached = cache.get(text);
   if (cached) return cached;
-  const spans = engine.analyze(text);
-  const html = toHtml(text, spans, rules as any);
-  cache.set(text, html);
-  return html;
+  let result: string;
+  try {
+    const spans = engine.analyze(text);
+    const html = toHtml(text, spans, rules as any);
+    result = sanitizeTajweedHtml(html, text);
+  } catch {
+    result = escapeHtml(text);
+  }
+  cache.set(text, result);
+  return result;
 }
