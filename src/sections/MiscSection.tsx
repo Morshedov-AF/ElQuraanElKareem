@@ -4,6 +4,7 @@ import { IMAMS, IMAMS_INTRO, PROPHET_BIO } from '../data/misc';
 import { TAJWEED_DETAIL, TAJWEED_REVIEW } from '../data/tajweed';
 import type { TajweedBlock, TajweedItem } from '../data/tajweed';
 import { FIQH } from '../data/fiqh';
+import { FIQH_REFERENCES, FIQH_SECTION_TITLES } from '../data/fiqhReferences';
 import { formatNumber } from '../lib/arabic';
 import { Fold } from '../components/Fold';
 import { MafatihBook } from '../components/MafatihBook';
@@ -349,49 +350,72 @@ function TajweedPanel() {
 /* ---------- الفقه: stacked accordion ---------- */
 
 function FiqhPanel() {
-  const [openId, setOpenId] = useState<string | null>(String(FIQH.sections[0]?.number ?? 1));
+  const [openId, setOpenId] = useState<string | null>('1');
+  const [referenceName, setReferenceName] = useState<string>(FIQH_REFERENCES[0].name);
+  const reference = FIQH_REFERENCES.find((item) => item.name === referenceName) ?? FIQH_REFERENCES[0];
+  const honorific = reference.name.includes('فضل الله') ? 'رحمه الله' : 'دام ظله';
   const toggle = useCallback((id: string) => {
     setOpenId((current) => (current === id ? null : id));
   }, []);
 
   return (
     <>
-      <h2 id="misc-fiqh-title" className="fiqh-title">
-        {FIQH.title}
-      </h2>
+      <div className="fiqh-reference">
+        <h3 className="fiqh-block-title" id="fiqh-reference-title">
+          المرجع
+        </h3>
+        <div
+          className="fiqh-reference-list"
+          role="radiogroup"
+          aria-labelledby="fiqh-reference-title"
+        >
+          {FIQH_REFERENCES.map((item) => {
+            const isActive = item.name === reference.name;
+            return (
+              <button
+                key={item.name}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                className={`fiqh-reference-btn${isActive ? ' is-active' : ''}`}
+                onClick={() => setReferenceName(item.name)}
+              >
+                {item.name}
+              </button>
+            );
+          })}
+        </div>
 
-      <blockquote className="fiqh-verse">
-        <p className="fiqh-verse-text">{FIQH.verse}</p>
-        <cite className="fiqh-verse-ref">{FIQH.verseRef}</cite>
-      </blockquote>
+        <section className="fiqh-bio" aria-labelledby="fiqh-bio-title">
+          <h3 className="fiqh-block-title" id="fiqh-bio-title">
+            نبذة مختصرة
+          </h3>
+          <p className="fiqh-bio-text">
+            <RichText text={reference.bio} />
+          </p>
+        </section>
+      </div>
 
       <div className="fold-stack">
-        {FIQH.sections.map((section) => {
-          const key = String(section.number);
+        {FIQH_SECTION_TITLES.map((title, sectionIndex) => {
+          const key = String(sectionIndex + 1);
           return (
             <Fold
               key={key}
               sticky
               title={
                 <>
-                  <span className="fiqh-section-no">{formatNumber(section.number)}</span>
-                  {section.title}
+                  <span className="fiqh-section-no">{formatNumber(sectionIndex + 1)}</span>
+                  {title}
                 </>
               }
               open={openId === key}
               onToggle={() => toggle(key)}
             >
               <ul className="fiqh-list">
-                {section.points.map((point, pointIndex) => (
+                {(reference.sections[sectionIndex] ?? []).map((point, pointIndex) => (
                   <li key={pointIndex}>
-                    <RichText text={point.text} />
-                    {point.sub && (
-                      <ul className="fiqh-sublist">
-                        {point.sub.map((sub, subIndex) => (
-                          <li key={subIndex}>{sub}</li>
-                        ))}
-                      </ul>
-                    )}
+                    <RichText text={point} />
                   </li>
                 ))}
               </ul>
@@ -403,57 +427,59 @@ function FiqhPanel() {
           sticky
           title={
             <>
-              <span className="fiqh-section-no">{formatNumber(FIQH.sections.length + 1)}</span>
-              {FIQH.difference.title}
+              <span className="fiqh-section-no">{formatNumber(FIQH_SECTION_TITLES.length + 1)}</span>
+              {FIQH.differenceTitle}
             </>
           }
           open={openId === 'difference'}
           onToggle={() => toggle('difference')}
         >
-          <p className="misc-lead">{FIQH.difference.intro}</p>
-          <div className="tajweed-table-wrap">
-            <table className="tajweed-table fiqh-table">
-              <thead>
-                <tr>
-                  {FIQH.difference.headers.map((header) => (
-                    <th key={header} scope="col">
-                      {header}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {FIQH.difference.rows.map((row, rowIndex) => (
-                  <tr key={rowIndex}>
-                    {row.map((cell, cellIndex) => (
-                      <td key={cellIndex}>{cell}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Fold>
-
-        <Fold
-          sticky
-          title={
+          {reference.differences.length > 0 ? (
             <>
-              <span className="fiqh-section-no" aria-hidden="true">
-                ✦
-              </span>
-              {FIQH.conclusionTitle}
+              <p className="misc-lead">
+                {`أبرز مواطن الاختلاف الفقهي بين سماحة السيد علي الحسيني الخامنئي (دام ظله) وسماحة ${reference.name} (${honorific}).`}
+              </p>
+              <div className="tajweed-table-wrap">
+                <table className="tajweed-table fiqh-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">المسألة الفقهية</th>
+                      <th scope="col">رأي السيد علي الحسيني الخامنئي (دام ظله)</th>
+                      <th scope="col">{`رأي ${reference.name} (${honorific})`}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reference.differences.map((row, rowIndex) => (
+                      <tr key={rowIndex}>
+                        {row.map((cell, cellIndex) => (
+                          <td key={cellIndex}>{cell}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
-          }
-          open={openId === 'conclusion'}
-          onToggle={() => toggle('conclusion')}
-        >
-          <p className="fiqh-conclusion-text">{FIQH.conclusion}</p>
-          <blockquote className="fiqh-dua">
-            <p className="fiqh-verse-text">{FIQH.dua}</p>
-          </blockquote>
+          ) : (
+            <p className="misc-lead fiqh-difference-note">
+              لا توجد نقاط خلاف مع نفسه؛ هذا عرض لفتاوى سماحة السيد علي الحسيني الخامنئي (دام ظله).
+            </p>
+          )}
         </Fold>
       </div>
+
+      <footer className="fiqh-conclusion">
+        <h3 className="fiqh-section-title">
+          <span className="fiqh-section-no" aria-hidden="true">
+            ✦
+          </span>
+          {FIQH.conclusionTitle}
+        </h3>
+        <p className="fiqh-conclusion-text">{FIQH.conclusion.replace('{name}', reference.name)}</p>
+        <blockquote className="fiqh-dua">
+          <p className="fiqh-verse-text">{FIQH.dua}</p>
+        </blockquote>
+      </footer>
     </>
   );
 }
@@ -583,6 +609,13 @@ export function MiscSection({ active }: { active: boolean }) {
           role="tabpanel"
           aria-labelledby="misc-tab-fiqh"
         >
+          <header className="misc-head fiqh-head">
+            <h2 id="misc-fiqh-title">الفقه</h2>
+            <blockquote className="fiqh-verse">
+              <p className="fiqh-verse-text">{FIQH.verse}</p>
+              <cite className="fiqh-verse-ref">{FIQH.verseRef}</cite>
+            </blockquote>
+          </header>
           <article className="card misc-card fiqh-card" aria-labelledby="misc-fiqh-title">
             <FiqhPanel />
           </article>

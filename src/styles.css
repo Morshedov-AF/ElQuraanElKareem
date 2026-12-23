@@ -6438,6 +6438,86 @@ button:disabled {
   margin-bottom: 10px;
 }
 
+.fiqh-head {
+  display: block;
+}
+
+.fiqh-head .fiqh-verse {
+  margin: 8px 0 0;
+}
+
+.fiqh-reference {
+  margin: 4px 0 12px;
+}
+
+.fiqh-block-title {
+  margin: 0 0 8px;
+  color: var(--green-deep);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.fiqh-reference-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fiqh-reference-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--green-line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--green-deep);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.fiqh-reference-btn:hover {
+  border-color: var(--green);
+  background: var(--green-hover);
+}
+
+.fiqh-reference-btn.is-active {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--surface);
+}
+
+.fiqh-reference-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.fiqh-bio {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.fiqh-bio-text {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.82rem;
+  line-height: 1.85;
+}
+
+.fiqh-bio-text strong {
+  color: var(--green-deep);
+  font-weight: 700;
+}
+
+.fiqh-difference-note {
+  margin: 0;
+}
+
 .fiqh-section {
   margin-top: 12px;
   padding: 10px 12px 12px;
