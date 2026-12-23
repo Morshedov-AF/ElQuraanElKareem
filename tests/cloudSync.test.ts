@@ -45,6 +45,24 @@ mock.module('../src/lib/storage.js', {
     saveNightMode: (v: any) => {
       saved.nightMode = v;
     },
+    loadLineSpacing: () => 1,
+    saveLineSpacing: () => {},
+    loadReciterId: () => 'default',
+    saveReciterId: () => {},
+    loadRiwayahId: () => null,
+    saveRiwayahId: () => {},
+    loadQuranFontId: () => 'default',
+    saveQuranFontId: () => {},
+    loadDownloadUnit: () => 'juz',
+    saveDownloadUnit: () => {},
+    loadDownloadLocation: () => 'app',
+    saveDownloadLocation: () => {},
+    loadDisabledExtraRules: () => [],
+    saveDisabledExtraRules: () => {},
+    loadSearchOptions: () => ({ matchMode: 'exact', wordTypes: [], exclude: [] }),
+    saveSearchOptions: () => {},
+    loadTafsirEdition: () => 'default',
+    saveTafsirEdition: () => {},
   },
 });
 
