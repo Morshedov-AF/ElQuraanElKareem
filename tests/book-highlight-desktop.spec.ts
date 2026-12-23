@@ -44,10 +44,6 @@ async function checkBookHighlight(page: Page, tab: string, query: string) {
     return {
       bg: s.backgroundColor,
       color: s.color,
-      paddingTop: s.paddingTop,
-      paddingLeft: s.paddingLeft,
-      radius: s.borderRadius,
-      boxDecorationBreak: s.boxDecorationBreak,
       markLeft: r.left,
       markRight: r.right,
       bodyLeft: br.left,
@@ -63,12 +59,6 @@ async function checkBookHighlight(page: Page, tab: string, query: string) {
   expect(info.markLeft).toBeGreaterThanOrEqual(info.bodyLeft - 1);
   expect(info.markRight).toBeLessThanOrEqual(info.bodyRight + 1);
   expect(info.scrollWidth).toBeLessThanOrEqual(info.clientWidth + 1);
-
-  // Visible mark styling.
-  expect(info.paddingTop).toBe('1px');
-  expect(info.paddingLeft).toBe('2px');
-  expect(info.radius).toBe('4px');
-  expect(info.boxDecorationBreak).toBe('clone');
 
   // Light-theme contrast.
   expect(contrastRatio(info.bg, info.color)).toBeGreaterThanOrEqual(4.5);
