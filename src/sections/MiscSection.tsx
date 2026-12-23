@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { IMAMS, IMAMS_INTRO, PROPHET_BIO } from '../data/misc';
 import { TAJWEED_DETAIL, TAJWEED_REVIEW } from '../data/tajweed';
+import { TAJWEED_RIWAYAH_TO_QARI, TAJWEED_QARI_SECTIONS } from '../data/tajweedRiwayahs';
 import type { TajweedBlock, TajweedItem } from '../data/tajweed';
 import { FIQH } from '../data/fiqh';
 import { FIQH_REFERENCES, FIQH_SECTION_TITLES } from '../data/fiqhReferences';
@@ -248,86 +249,9 @@ function ProphetPanel() {
 
 /* ---------- أحكام التجويد: stacked accordion ---------- */
 
-interface TajweedGroup {
-  title: string;
-  blocks: TajweedBlock[];
-}
-
-/** Splits the tajweed blocks at each top-level heading. */
-function splitTajweed(blocks: TajweedBlock[]): { lead: TajweedBlock[]; groups: TajweedGroup[] } {
-  const lead: TajweedBlock[] = [];
-  const groups: TajweedGroup[] = [];
-  for (const block of blocks) {
-    if (block.kind === 'heading') {
-      groups.push({ title: block.text, blocks: [] });
-    } else if (groups.length === 0) {
-      lead.push(block);
-    } else {
-      groups[groups.length - 1].blocks.push(block);
-    }
-  }
-  return { lead, groups };
-}
-
-/** Body of a tajweed chapter: subheadings become nested folds. */
-function TajweedGroupBody({ blocks }: { blocks: TajweedBlock[] }) {
-  const items: { title: string | null; blocks: TajweedBlock[] }[] = [];
-  for (const block of blocks) {
-    if (block.kind === 'subheading') {
-      items.push({ title: block.text, blocks: [] });
-    } else if (items.length === 0) {
-      items.push({ title: null, blocks: [block] });
-    } else {
-      items[items.length - 1].blocks.push(block);
-    }
-  }
-
-  return (
-    <div className="fold-stack fold-stack-sub">
-      {items.map((item, index) =>
-        item.title ? (
-          <Fold key={index} nested title={<RichText text={item.title} />} defaultOpen>
-            {item.blocks.map((block, blockIndex) => (
-              <TajweedBlockView key={blockIndex} block={block} />
-            ))}
-          </Fold>
-        ) : (
-          item.blocks.map((block, blockIndex) => (
-            <TajweedBlockView key={`${index}-${blockIndex}`} block={block} />
-          ))
-        ),
-      )}
-    </div>
-  );
-}
-
-const TAJWEED_RIWAYAHS: { name: string; info: string }[] = [
-  { name: 'قالون', info: 'نافع (قالون): مد متصل 4، مد منفصل 2 أو 4، صلة ميم الجمع 2 أو 4، ترقيق الراء وتغليظ اللام والنقل.' },
-  { name: 'ورش', info: 'نافع (ورش): مد متصل 6، مد منفصل 6، صلة ميم الجمع 6 قبل همز، ترقيق الراء وتغليظ اللام والنقل ومد البدل.' },
-  { name: 'البزي', info: 'ابن كثير (البزي): مد متصل 4، مد منفصل 2، صلة هاء الكناية بعد الساكن، لا إمالة.' },
-  { name: 'قنبل', info: 'ابن كثير (قنبل): مد متصل 4، مد منفصل 2، صلة هاء الكناية، لا إمالة.' },
-  { name: 'الدوري (أبو عمرو)', info: 'أبو عمرو (الدوري): مد متصل 4، مد منفصل 2 أو 4، إمالة ذوات الياء والراء.' },
-  { name: 'السوسي', info: 'أبو عمرو (السوسي): مد متصل 4، مد منفصل 2، إبدال الهمز المفرد والإدغام الكبير.' },
-  { name: 'هشام', info: 'ابن عامر (هشام): مد متصل 4، مد منفصل 4، تغيير الهمز المتطرف وقفاً.' },
-  { name: 'ابن ذكوان', info: 'ابن عامر (ابن ذكوان): مد متصل 4، مد منفصل 4، إدخال ألف الفصل.' },
-  { name: 'شعبة', info: 'عاصم (شعبة): مد متصل 4 أو 5، مد منفصل 4 أو 5، إمالة (رَمَى، أَعْمَى).' },
-  { name: 'حفص', info: 'عاصم (حفص): مد متصل 4 أو 5، مد منفصل 4 أو 5، السكتات الأربع.' },
-  { name: 'خلف', info: 'حمزة (خلف): مد متصل 6، مد منفصل 6، تغيير الهمز وقفاً، السكت.' },
-  { name: 'خلاد', info: 'حمزة (خلاد): مد متصل 6، مد منفصل 6، تغيير الهمز وقفاً.' },
-  { name: 'أبو الحارث', info: 'الكسائي (أبو الحارث): مد متصل 4، مد منفصل 4، إمالة هاء التأنيث.' },
-  { name: 'الدوري (الكسائي)', info: 'الكسائي (الدوري): مد متصل 4، مد منفصل 4، إمالة هاء التأنيث.' },
-  { name: 'ابن وردان', info: 'أبو جعفر (ابن وردان): مد متصل 4، مد منفصل 2، إخفاء النون عند (غ، خ).' },
-  { name: 'ابن جماز', info: 'أبو جعفر (ابن جماز): مد متصل 4، مد منفصل 2، إخفاء النون عند (غ، خ).' },
-  { name: 'رويس', info: 'يعقوب (رويس): مد متصل 4، مد منفصل 2، قراءة (السراط) بالسين.' },
-  { name: 'روح', info: 'يعقوب (روح): مد متصل 4، مد منفصل 2، قراءة (السراط) بالصاد.' },
-  { name: 'إسحاق', info: 'خلف العاشر (إسحاق): مد متصل 4، مد منفصل 4، لا سكت.' },
-  { name: 'إدريس', info: 'خلف العاشر (إدريس): مد متصل 4، مد منفصل 4، سكت بخلف.' },
-];
-
 function TajweedPanel() {
-  const { lead, groups } = splitTajweed(TAJWEED_DETAIL.blocks);
   const [riwayah, setRiwayah] = useState<string>('حفص');
-  const selected = TAJWEED_RIWAYAHS.find((item) => item.name === riwayah) ?? TAJWEED_RIWAYAHS[0];
+  const selectedSection = TAJWEED_QARI_SECTIONS[TAJWEED_RIWAYAH_TO_QARI[riwayah]] ?? '';
   const [openId, setOpenId] = useState<string | null>('0');
   const toggle = useCallback((id: string) => {
     setOpenId((current) => (current === id ? null : id));
@@ -346,34 +270,19 @@ function TajweedPanel() {
           value={riwayah}
           onChange={(event) => setRiwayah(event.target.value)}
         >
-          {TAJWEED_RIWAYAHS.map((item) => (
-            <option key={item.name} value={item.name}>
-              {item.name}
+          {Object.keys(TAJWEED_RIWAYAH_TO_QARI).map((name) => (
+            <option key={name} value={name}>
+              {name}
             </option>
           ))}
         </select>
-        <p className="tajweed-note">{selected.info}</p>
+        <div className="tajweed-section">
+          {selectedSection.split('\n').map((line, index) =>
+            line.trim() ? <p key={index} className="tajweed-paragraph">{line}</p> : null,
+          )}
+        </div>
       </div>
-      {lead.map((block, index) => (
-        <TajweedBlockView key={index} block={block} />
-      ))}
-
       <div className="fold-stack">
-        {groups.map((group, index) => {
-          const key = String(index);
-          return (
-            <Fold
-              key={key}
-              sticky
-              title={<RichText text={group.title} />}
-              open={openId === key}
-              onToggle={() => toggle(key)}
-            >
-              <TajweedGroupBody blocks={group.blocks} />
-            </Fold>
-          );
-        })}
-
         <Fold
           sticky
           title={TAJWEED_REVIEW.title}
