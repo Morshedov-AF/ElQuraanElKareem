@@ -1,0 +1,39 @@
+{
+  "name": "sakina-quran",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "cap:sync": "npm run build && cap sync android",
+    "apk:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "cap:open": "cap open android",
+    "fetch-data": "node scripts/fetch-quran.mjs",
+    "fetch-tafsir": "node scripts/fetch-tafsir.mjs",
+    "fetch-mushaf-meta": "node scripts/fetch-mushaf-meta.mjs",
+    "test": "npx tsx --test tests/run.test.ts"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/geolocation": "^9.0.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

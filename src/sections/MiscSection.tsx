@@ -1,0 +1,694 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { IMAMS, IMAMS_INTRO, PROPHET_BIO } from '../data/misc';
+import { TAJWEED_DETAIL, TAJWEED_REVIEW } from '../data/tajweed';
+import type { TajweedBlock, TajweedItem } from '../data/tajweed';
+import { FIQH } from '../data/fiqh';
+import { formatNumber } from '../lib/arabic';
+import { Fold } from '../components/Fold';
+import { MafatihBook } from '../components/MafatihBook';
+import {
+  getHighlightRanges,
+  searchMafatihBooks,
+  type CrossMafatihSearchResult,
+} from '../lib/mafatih';
+
+type MiscTab = 'prophet' | 'tajweed' | 'fiqh' | 'mafatih' | 'nahj' | 'booksearch';
+
+const MISC_TABS: { id: MiscTab; label: string }[] = [
+  { id: 'prophet', label: 'السير الشريفة' },
+  { id: 'tajweed', label: 'أحكام التجويد' },
+  { id: 'fiqh', label: 'الفقه' },
+  { id: 'mafatih', label: 'مفاتيح الجنان' },
+  { id: 'nahj', label: 'نهج البلاغة' },
+  { id: 'booksearch', label: 'بحث في الكتب' },
+];
+
+/** Text with **bold** parts. */
+function RichText({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.length > 4 && part.startsWith('**') && part.endsWith('**') ? (
+          <strong key={index}>{part.slice(2, -2)}</strong>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+function TajweedList({ items }: { items: TajweedItem[] }): ReactNode {
+  return (
+    <ul className="tajweed-list">
+      {items.map((item, index) => (
+        <li key={index}>
+          <RichText text={item.text} />
+          {item.items && <TajweedList items={item.items.map((text) => ({ text }))} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Renders one block of the detailed tajweed text or the review table. */
+function TajweedBlockView({ block }: { block: TajweedBlock }) {
+  switch (block.kind) {
+    case 'heading':
+      return (
+        <h3 className="tajweed-heading">
+          <RichText text={block.text} />
+        </h3>
+      );
+    case 'subheading':
+      return (
+        <h4 className="tajweed-subheading">
+          <RichText text={block.text} />
+        </h4>
+      );
+    case 'paragraph':
+      return (
+        <p className="tajweed-paragraph">
+          <RichText text={block.text} />
+        </p>
+      );
+    case 'note':
+      return (
+        <p className="tajweed-note">
+          <RichText text={block.text} />
+        </p>
+      );
+    case 'list':
+      return <TajweedList items={block.items} />;
+    case 'table':
+      return (
+        <div className="tajweed-table-wrap">
+          <table className="tajweed-table">
+            <thead>
+              <tr>
+                {block.headers.map((header) => (
+                  <th key={header} scope="col">
+                    <RichText text={header} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  {row.map((cell, cellIndex) => (
+                    <td key={cellIndex}>
+                      <RichText text={cell} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+  }
+}
+
+/* ---------- السير الشريفة: stacked accordion ---------- */
+
+function ProphetPanel() {
+  const [openId, setOpenId] = useState<string | null>('card');
+  const toggle = useCallback((id: string) => {
+    setOpenId((current) => (current === id ? null : id));
+  }, []);
+
+  return (
+    <article className="card misc-card">
+      <p className="misc-lead">{PROPHET_BIO.intro}</p>
+
+      <div className="fold-stack">
+        <Fold
+          sticky
+          title={PROPHET_BIO.cardTitle}
+          open={openId === 'card'}
+          onToggle={() => toggle('card')}
+        >
+          <dl className="prophet-card-grid">
+            {PROPHET_BIO.card.map((fact) => (
+              <div key={fact.label} className="prophet-fact">
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Fold>
+
+        <Fold
+          sticky
+          title={PROPHET_BIO.stagesTitle}
+          meta={`${formatNumber(PROPHET_BIO.stages.length)} مراحل`}
+          open={openId === 'stages'}
+          onToggle={() => toggle('stages')}
+        >
+          <div className="fold-stack fold-stack-sub">
+            {PROPHET_BIO.stages.map((stage, index) => (
+              <Fold key={stage.title} nested title={stage.title} defaultOpen={index === 0}>
+                <ul className="prophet-points">
+                  {stage.points.map((point) => (
+                    <li key={point.lead}>
+                      <strong>{point.lead}:</strong> {point.text}
+                    </li>
+                  ))}
+                </ul>
+              </Fold>
+            ))}
+          </div>
+        </Fold>
+
+        <Fold
+          sticky
+          title="الأئمة الاثنا عشر"
+          meta={`${formatNumber(IMAMS.length)} أئمة`}
+          open={openId === 'imams'}
+          onToggle={() => toggle('imams')}
+        >
+          <p className="misc-lead misc-imams-intro">{IMAMS_INTRO}</p>
+          <div className="fold-stack fold-stack-sub">
+            {IMAMS.map((imam) => (
+              <Fold
+                key={imam.n}
+                nested
+                title={
+                  <>
+                    <span className="imam-no">{formatNumber(imam.n)}</span>
+                    {imam.name}
+                  </>
+                }
+              >
+                <dl className="imam-meta">
+                  <div>
+                    <dt>الكنية واللقب</dt>
+                    <dd>{imam.kunya}</dd>
+                  </div>
+                  <div>
+                    <dt>{imam.lifeLabel}</dt>
+                    <dd>{imam.life}</dd>
+                  </div>
+                </dl>
+                <p className="imam-bio">
+                  <strong>السيرة:</strong> {imam.bio}
+                </p>
+                {imam.deputies && (
+                  <div className="imam-deputies">
+                    <p className="imam-deputies-title">
+                      <strong>{imam.deputiesTitle}</strong>
+                    </p>
+                    <ol className="imam-deputies-list">
+                      {imam.deputies.map((deputy) => (
+                        <li key={deputy.name}>
+                          <strong>{deputy.name}</strong>
+                          <span className="imam-deputy-period">فترة السفارة: {deputy.period}</span>
+                          <p>{deputy.bio}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </Fold>
+            ))}
+          </div>
+        </Fold>
+
+        <Fold
+          sticky
+          title={PROPHET_BIO.traitsTitle}
+          open={openId === 'traits'}
+          onToggle={() => toggle('traits')}
+        >
+          <ul className="prophet-points">
+            {PROPHET_BIO.traits.map((trait) => (
+              <li key={trait.lead}>
+                <strong>{trait.lead}:</strong> {trait.text}
+              </li>
+            ))}
+          </ul>
+        </Fold>
+
+        <Fold
+          sticky
+          title={PROPHET_BIO.sourcesTitle}
+          open={openId === 'sources'}
+          onToggle={() => toggle('sources')}
+        >
+          <p className="prophet-sources">{PROPHET_BIO.sources}</p>
+        </Fold>
+      </div>
+    </article>
+  );
+}
+
+/* ---------- أحكام التجويد: stacked accordion ---------- */
+
+interface TajweedGroup {
+  title: string;
+  blocks: TajweedBlock[];
+}
+
+/** Splits the tajweed blocks at each top-level heading. */
+function splitTajweed(blocks: TajweedBlock[]): { lead: TajweedBlock[]; groups: TajweedGroup[] } {
+  const lead: TajweedBlock[] = [];
+  const groups: TajweedGroup[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'heading') {
+      groups.push({ title: block.text, blocks: [] });
+    } else if (groups.length === 0) {
+      lead.push(block);
+    } else {
+      groups[groups.length - 1].blocks.push(block);
+    }
+  }
+  return { lead, groups };
+}
+
+/** Body of a tajweed chapter: subheadings become nested folds. */
+function TajweedGroupBody({ blocks }: { blocks: TajweedBlock[] }) {
+  const items: { title: string | null; blocks: TajweedBlock[] }[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'subheading') {
+      items.push({ title: block.text, blocks: [] });
+    } else if (items.length === 0) {
+      items.push({ title: null, blocks: [block] });
+    } else {
+      items[items.length - 1].blocks.push(block);
+    }
+  }
+
+  return (
+    <div className="fold-stack fold-stack-sub">
+      {items.map((item, index) =>
+        item.title ? (
+          <Fold key={index} nested title={<RichText text={item.title} />} defaultOpen>
+            {item.blocks.map((block, blockIndex) => (
+              <TajweedBlockView key={blockIndex} block={block} />
+            ))}
+          </Fold>
+        ) : (
+          item.blocks.map((block, blockIndex) => (
+            <TajweedBlockView key={`${index}-${blockIndex}`} block={block} />
+          ))
+        ),
+      )}
+    </div>
+  );
+}
+
+function TajweedPanel() {
+  const { lead, groups } = splitTajweed(TAJWEED_DETAIL.blocks);
+  const [openId, setOpenId] = useState<string | null>('0');
+  const toggle = useCallback((id: string) => {
+    setOpenId((current) => (current === id ? null : id));
+  }, []);
+
+  return (
+    <article className="card misc-card tajweed-card">
+      <p className="misc-lead">{TAJWEED_DETAIL.intro}</p>
+      {lead.map((block, index) => (
+        <TajweedBlockView key={index} block={block} />
+      ))}
+
+      <div className="fold-stack">
+        {groups.map((group, index) => {
+          const key = String(index);
+          return (
+            <Fold
+              key={key}
+              sticky
+              title={<RichText text={group.title} />}
+              open={openId === key}
+              onToggle={() => toggle(key)}
+            >
+              <TajweedGroupBody blocks={group.blocks} />
+            </Fold>
+          );
+        })}
+
+        <Fold
+          sticky
+          title={TAJWEED_REVIEW.title}
+          open={openId === 'review'}
+          onToggle={() => toggle('review')}
+        >
+          <p className="misc-lead">{TAJWEED_REVIEW.intro}</p>
+          <TajweedBlockView
+            block={{ kind: 'table', headers: TAJWEED_REVIEW.headers, rows: TAJWEED_REVIEW.rows }}
+          />
+        </Fold>
+      </div>
+    </article>
+  );
+}
+
+/* ---------- الفقه: stacked accordion ---------- */
+
+function FiqhPanel() {
+  const [openId, setOpenId] = useState<string | null>(String(FIQH.sections[0]?.number ?? 1));
+  const toggle = useCallback((id: string) => {
+    setOpenId((current) => (current === id ? null : id));
+  }, []);
+
+  return (
+    <>
+      <h2 id="misc-fiqh-title" className="fiqh-title">
+        {FIQH.title}
+      </h2>
+
+      <blockquote className="fiqh-verse">
+        <p className="fiqh-verse-text">{FIQH.verse}</p>
+        <cite className="fiqh-verse-ref">{FIQH.verseRef}</cite>
+      </blockquote>
+
+      <div className="fold-stack">
+        {FIQH.sections.map((section) => {
+          const key = String(section.number);
+          return (
+            <Fold
+              key={key}
+              sticky
+              title={
+                <>
+                  <span className="fiqh-section-no">{formatNumber(section.number)}</span>
+                  {section.title}
+                </>
+              }
+              open={openId === key}
+              onToggle={() => toggle(key)}
+            >
+              <ul className="fiqh-list">
+                {section.points.map((point, pointIndex) => (
+                  <li key={pointIndex}>
+                    <RichText text={point.text} />
+                    {point.sub && (
+                      <ul className="fiqh-sublist">
+                        {point.sub.map((sub, subIndex) => (
+                          <li key={subIndex}>{sub}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Fold>
+          );
+        })}
+
+        <Fold
+          sticky
+          title={
+            <>
+              <span className="fiqh-section-no">{formatNumber(FIQH.sections.length + 1)}</span>
+              {FIQH.difference.title}
+            </>
+          }
+          open={openId === 'difference'}
+          onToggle={() => toggle('difference')}
+        >
+          <p className="misc-lead">{FIQH.difference.intro}</p>
+          <div className="tajweed-table-wrap">
+            <table className="tajweed-table fiqh-table">
+              <thead>
+                <tr>
+                  {FIQH.difference.headers.map((header) => (
+                    <th key={header} scope="col">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {FIQH.difference.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex}>
+                    {row.map((cell, cellIndex) => (
+                      <td key={cellIndex}>{cell}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Fold>
+
+        <Fold
+          sticky
+          title={
+            <>
+              <span className="fiqh-section-no" aria-hidden="true">
+                ✦
+              </span>
+              {FIQH.conclusionTitle}
+            </>
+          }
+          open={openId === 'conclusion'}
+          onToggle={() => toggle('conclusion')}
+        >
+          <p className="fiqh-conclusion-text">{FIQH.conclusion}</p>
+          <blockquote className="fiqh-dua">
+            <p className="fiqh-verse-text">{FIQH.dua}</p>
+          </blockquote>
+        </Fold>
+      </div>
+    </>
+  );
+}
+
+export function MiscSection({ active }: { active: boolean }) {
+  const [activeTab, setActiveTab] = useState<MiscTab>('prophet');
+  const [crossQuery, setCrossQuery] = useState('');
+  const [crossResults, setCrossResults] = useState<CrossMafatihSearchResult[]>([]);
+  const [crossLoading, setCrossLoading] = useState(false);
+
+  const switchTab = useCallback((tab: MiscTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  useEffect(() => {
+    const q = crossQuery.trim();
+    if (q.length < 2) {
+      setCrossResults([]);
+      setCrossLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setCrossLoading(true);
+    searchMafatihBooks(q)
+      .then((results) => {
+        if (!cancelled) {
+          setCrossResults(results);
+          setCrossLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCrossLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [crossQuery]);
+
+  const openCrossResult = useCallback(
+    (result: CrossMafatihSearchResult) => {
+      try {
+        localStorage.setItem(
+          `sakina:mafatih:open:${result.source}`,
+          JSON.stringify({ page: result.page, term: crossQuery.trim() }),
+        );
+      } catch {
+        // Ignore storage failures.
+      }
+      switchTab(result.source === 'mafatih' ? 'mafatih' : 'nahj');
+    },
+    [switchTab],
+  );
+
+  const highlightText = (text: string, q: string): React.ReactNode => {
+    const ranges = getHighlightRanges(text, q);
+    if (ranges.length === 0) return text;
+    const nodes: React.ReactNode[] = [];
+    let pos = 0;
+    ranges.forEach(([start, end], i) => {
+      if (start > pos) nodes.push(text.slice(pos, start));
+      nodes.push(
+        <mark key={i} className="mafatih-match">
+          {text.slice(start, end)}
+        </mark>,
+      );
+      pos = end;
+    });
+    if (pos < text.length) nodes.push(text.slice(pos));
+    return nodes;
+  };
+
+  return (
+    <section className="section misc-section" id="misc" hidden={!active} aria-label="متفرقات">
+      <div className="misc-tabs" role="tablist" aria-label="أقسام متفرقات">
+        {MISC_TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              id={`misc-tab-${tab.id}`}
+              className={`misc-tab${isActive ? ' is-active' : ''}`}
+              aria-selected={isActive}
+              aria-controls={`misc-panel-${tab.id}`}
+              onClick={() => switchTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'prophet' && (
+        <section
+          className="misc-block"
+          id="misc-panel-prophet"
+          role="tabpanel"
+          aria-labelledby="misc-tab-prophet"
+        >
+          <header className="misc-head">
+            <h2 id="misc-prophet-title">{PROPHET_BIO.title}</h2>
+          </header>
+          <ProphetPanel />
+        </section>
+      )}
+
+      {activeTab === 'tajweed' && (
+        <section
+          className="misc-block"
+          id="misc-panel-tajweed"
+          role="tabpanel"
+          aria-labelledby="misc-tab-tajweed"
+        >
+          <header className="misc-head">
+            <h2 id="misc-tajweed-title">{TAJWEED_DETAIL.title}</h2>
+          </header>
+          <TajweedPanel />
+        </section>
+      )}
+
+      {activeTab === 'fiqh' && (
+        <section
+          className="misc-block"
+          id="misc-panel-fiqh"
+          role="tabpanel"
+          aria-labelledby="misc-tab-fiqh"
+        >
+          <article className="card misc-card fiqh-card" aria-labelledby="misc-fiqh-title">
+            <FiqhPanel />
+          </article>
+        </section>
+      )}
+
+      {activeTab === 'mafatih' && (
+        <section
+          className="misc-block"
+          id="misc-panel-mafatih"
+          role="tabpanel"
+          aria-labelledby="misc-tab-mafatih"
+        >
+          <header className="misc-head">
+            <h2>مفاتيح الجنان</h2>
+          </header>
+          <MafatihBook active={active && activeTab === 'mafatih'} />
+        </section>
+      )}
+
+      {activeTab === 'nahj' && (
+        <section
+          className="misc-block"
+          id="misc-panel-nahj"
+          role="tabpanel"
+          aria-labelledby="misc-tab-nahj"
+        >
+          <header className="misc-head">
+            <h2>نهج البلاغة</h2>
+          </header>
+          <MafatihBook active={active && activeTab === 'nahj'} source="nahj" />
+        </section>
+      )}
+
+      {activeTab === 'booksearch' && (
+        <section
+          className="misc-block"
+          id="misc-panel-booksearch"
+          role="tabpanel"
+          aria-labelledby="misc-tab-booksearch"
+        >
+          <header className="misc-head">
+            <h2>بحث في الكتب</h2>
+          </header>
+          <article className="card misc-card mafatih-card">
+            <div className="mafatih-search-box" role="search">
+              <label className="mafatih-jump-label" htmlFor="cross-book-search-input">
+                بحث في مفاتيح الجنان ونهج البلاغة
+              </label>
+              <input
+                id="cross-book-search-input"
+                type="search"
+                className="ayah-jump-input mafatih-search-input"
+                placeholder="اكتب كلمة أو أكثر…"
+                value={crossQuery}
+                onChange={(event) => setCrossQuery(event.target.value)}
+                autoComplete="off"
+              />
+              {crossQuery.trim().length === 1 && (
+                <p className="mafatih-search-hint">اكتب حرفين على الأقل للبحث.</p>
+              )}
+              {crossQuery.trim().length >= 2 && (
+                <div className="mafatih-search-results" aria-live="polite">
+                  {crossLoading ? (
+                    <p className="mafatih-search-hint">جارٍ البحث…</p>
+                  ) : crossResults.length === 0 ? (
+                    <p className="mafatih-search-hint">لا توجد نتائج مطابقة.</p>
+                  ) : (
+                    <>
+                      <p className="mafatih-search-hint">
+                        {formatNumber(crossResults.length)} نتيجة
+                      </p>
+                      <ol className="mafatih-search-list">
+                        {crossResults.map((result, i) => (
+                          <li key={`${result.source}-${result.kind}-${result.page}-${i}`}>
+                            <button
+                              type="button"
+                              className="mafatih-search-item"
+                              onClick={() => openCrossResult(result)}
+                              aria-label={`فتح ${result.bookTitle} صفحة ${result.page}`}
+                            >
+                              <span className="mafatih-search-item-head">
+                                <span className="mafatih-search-kind">{result.bookTitle}</span>
+                                <span className="mafatih-search-kind">
+                                  {result.kind === 'title' ? 'عنوان' : 'نص'}
+                                </span>
+                                <span className="mafatih-search-title">{result.title}</span>
+                                <span className="mafatih-toc-page">صفحة {formatNumber(result.page)}</span>
+                              </span>
+                              {result.kind === 'text' && result.snippet && (
+                                <span className="mafatih-search-snippet">
+                                  {highlightText(result.snippet, crossQuery)}
+                                </span>
+                              )}
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </article>
+        </section>
+      )}
+    </section>
+  );
+}

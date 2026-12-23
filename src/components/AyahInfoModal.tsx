@@ -1,0 +1,173 @@
+import { useEffect, useRef, useState } from 'react';
+import { fetchEdition, TAFSIR_EDITIONS } from '../lib/tafsirFetch';
+import {
+  ayahKey,
+  loadHifz,
+  loadNotes,
+  loadTafsirEdition,
+  saveHifz,
+  saveNotes,
+  saveTafsirEdition,
+} from '../lib/storage';
+
+interface Props {
+  surah: number;
+  ayah: number;
+  onClose: () => void;
+}
+
+const GENERAL_EDITIONS = TAFSIR_EDITIONS.filter((item) => item.group === 'general');
+const SHIA_EDITIONS = TAFSIR_EDITIONS.filter((item) => item.group === 'shia');
+
+export function AyahInfoModal({ surah, ayah, onClose }: Props) {
+  const [translation, setTranslation] = useState<string>('');
+  const [tafsir, setTafsir] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [translationError, setTranslationError] = useState<string | null>(null);
+  const [tafsirError, setTafsirError] = useState<string | null>(null);
+  const timedOutRef = useRef(false);
+  const [edition, setEdition] = useState<string>(loadTafsirEdition);
+  const [note, setNote] = useState<string>(() => loadNotes()[ayahKey(surah, ayah)] ?? '');
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [inHifz, setInHifz] = useState<boolean>(() =>
+    loadHifz().some((item) => item.surah === surah && item.ayah === ayah),
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    timedOutRef.current = false;
+    const timeout = window.setTimeout(() => {
+      timedOutRef.current = true;
+      controller.abort();
+    }, 15000);
+
+    setLoading(true);
+    setTranslationError(null);
+    setTafsirError(null);
+    setTranslation('');
+    setTafsir('');
+
+    let cancelled = false;
+    Promise.all([
+      fetchEdition(surah, ayah, 'en.sahih', controller.signal),
+      fetchEdition(surah, ayah, edition, controller.signal),
+    ]).then(([t, tf]) => {
+      if (cancelled) return;
+      if (controller.signal.aborted && timedOutRef.current) {
+        setTranslationError('انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.');
+        setTafsirError('انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.');
+        setLoading(false);
+        return;
+      }
+      if (controller.signal.aborted) return;
+      if (t.ok && t.text) setTranslation(t.text);
+      else setTranslationError(t.error === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : (t.error || 'لا توجد بيانات متاحة.'));
+      if (tf.ok && tf.text) setTafsir(tf.text);
+      else setTafsirError(tf.error === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : (tf.error || 'لا توجد بيانات متاحة.'));
+      setLoading(false);
+    }).catch(() => {
+      if (cancelled) return;
+      setTranslationError('تعذّر جلب البيانات.');
+      setTafsirError('تعذّر جلب البيانات.');
+      setLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [surah, ayah, edition]);
+
+  useEffect(() => {
+    setNote(loadNotes()[ayahKey(surah, ayah)] ?? '');
+    setNoteSaved(false);
+    setInHifz(loadHifz().some((item) => item.surah === surah && item.ayah === ayah));
+  }, [surah, ayah]);
+
+  const tafsirLabel = TAFSIR_EDITIONS.find((item) => item.id === edition)?.label ?? 'الميسر';
+
+  const changeEdition = (id: string) => {
+    setEdition(id);
+    saveTafsirEdition(id);
+  };
+
+  const saveNote = () => {
+    const notes = loadNotes();
+    const key = ayahKey(surah, ayah);
+    if (note.trim()) notes[key] = note.trim();
+    else delete notes[key];
+    saveNotes(notes);
+    setNoteSaved(true);
+  };
+
+  const toggleHifz = () => {
+    const items = loadHifz();
+    const exists = items.some((item) => item.surah === surah && item.ayah === ayah);
+    const next = exists
+      ? items.filter((item) => !(item.surah === surah && item.ayah === ayah))
+      : [...items, { surah, ayah, step: 0, due: 0 }];
+    saveHifz(next);
+    setInHifz(!exists);
+  };
+
+  return (
+    <div className="read-confirm-overlay" onClick={onClose}>
+      <div className="read-confirm-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560, textAlign: 'right' }}>
+        <h3>تفسير وترجمة — {surah}:{ayah}</h3>
+        <label className="info-tafsir-select">
+          <span>مصدر التفسير:</span>
+          <select value={edition} onChange={(e) => changeEdition(e.target.value)}>
+            <optgroup label="تفاسير السنة">
+              {GENERAL_EDITIONS.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </optgroup>
+            <optgroup label="تفاسير الشيعة">
+              {SHIA_EDITIONS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
+        {loading && <p>جارٍ التحميل…</p>}
+        {!loading && (
+          <>
+            <p><strong>الترجمة (English):</strong></p>
+            {translationError ? <p>{translationError}</p> : <p>{translation}</p>}
+            <p><strong>التفسير ({tafsirLabel}):</strong></p>
+            {tafsirError ? <p>{tafsirError}</p> : <p>{tafsir}</p>}
+          </>
+        )}
+        <div className="info-note-box">
+          <label htmlFor="ayah-note-input"><strong>ملاحظة على الآية:</strong></label>
+          <textarea
+            id="ayah-note-input"
+            className="info-note-input"
+            rows={2}
+            value={note}
+            onChange={(e) => { setNote(e.target.value); setNoteSaved(false); }}
+            placeholder="اكتب ملاحظتك هنا…"
+          />
+          <div className="info-note-actions">
+            <button type="button" className="mode-btn" onClick={saveNote}>حفظ الملاحظة</button>
+            {noteSaved && <span className="info-note-saved">تم الحفظ</span>}
+            <button
+              type="button"
+              className={`mode-btn${inHifz ? ' is-active' : ''}`}
+              onClick={toggleHifz}
+              aria-pressed={inHifz}
+            >
+              {inHifz ? 'إزالة من مراجعة الحفظ' : 'إضافة إلى مراجعة الحفظ'}
+            </button>
+          </div>
+        </div>
+        <div className="read-confirm-actions">
+          <button type="button" className="mode-btn" onClick={onClose}>إغلاق</button>
+        </div>
+      </div>
+    </div>
+  );
+}
