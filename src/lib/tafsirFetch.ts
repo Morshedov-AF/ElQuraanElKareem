@@ -50,6 +50,9 @@ const LOCAL_TRANSLATION_FOLDERS: Record<string, string> = {
 /** Parsed local surah files, kept for the session to avoid refetching. */
 const surahCache = new Map<string, TafsirSurah>();
 
+/** Parsed combined search indexes, kept for the session to avoid refetching. */
+const tafsirIndexCache = new Map<string, { surah: number; text: string }[]>();
+
 /** Decompresses a gzip JSON file (served from /tafsir). */
 async function readGzipJson(buffer: ArrayBuffer): Promise<unknown> {
   const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -80,6 +83,30 @@ async function fetchLocalSurah(
   };
   surahCache.set(key, data);
   return data;
+}
+
+/** Fetches the combined search index of one bundled tafsir book. */
+export async function fetchTafsirIndex(
+  edition: string,
+  signal?: AbortSignal,
+): Promise<{ surah: number; text: string }[] | null> {
+  const meta = TAFSIR_EDITIONS.find((item) => item.id === edition);
+  if (!meta?.folder) return null;
+  const folder = meta.folder;
+  const cached = tafsirIndexCache.get(folder);
+  if (cached) return cached;
+  try {
+    const res = await fetch(`${LOCAL_TAFSIR_BASE}/${folder}/index.jsonz`, signal ? { signal } : undefined);
+    if (!res.ok) return null;
+    const json = await readGzipJson(await res.arrayBuffer()).catch(() => null);
+    if (!Array.isArray(json)) return null;
+    const data = json as { surah: number; text: string }[];
+    // Cache under a synthetic key in surahCache's map is not ideal; use a dedicated map instead.
+    tafsirIndexCache.set(folder, data);
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 /** Fetches the local JSON file of one surah for a bundled tafsir book. */

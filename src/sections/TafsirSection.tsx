@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchTafsirSurah, type TafsirSurah } from '../lib/tafsirFetch';
+import { fetchTafsirSurah, fetchTafsirIndex, type TafsirSurah } from '../lib/tafsirFetch';
 import { formatNumber } from '../lib/arabic';
 import { quran } from '../lib/corpus';
 import { loadHifz, saveHifz, type HifzItem } from '../lib/storage';
@@ -173,27 +173,13 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
       try {
         let texts = tafsirTextCache.get(edition);
         if (!texts) {
-          const built: { surah: number; text: string; normalized: string }[] = [];
-          const CONCURRENCY = 8;
-          for (let i = 0; i < quran.surahs.length; i += CONCURRENCY) {
-            if (cancelled) return;
-            const chunk = quran.surahs.slice(i, i + CONCURRENCY);
-            const chunkResults = await Promise.all(
-              chunk.map(async (surah) => {
-                if (cancelled) return null;
-                try {
-                  const data = await fetchTafsirSurah(edition, surah.number, controller.signal);
-                  if (!data) return null;
-                  const text = data.blocks.join(' ');
-                  return { surah: surah.number, text, normalized: normalizeArabic(text) };
-                } catch {
-                  return null;
-                }
-              }),
-            );
-            for (const r of chunkResults) if (r) built.push(r);
-          }
+          const index = await fetchTafsirIndex(edition, controller.signal);
           if (cancelled) return;
+          const built: { surah: number; text: string; normalized: string }[] = (index ?? []).map((r) => ({
+            surah: r.surah,
+            text: r.text,
+            normalized: normalizeArabic(r.text),
+          }));
           texts = built;
           tafsirTextCache.set(edition, texts);
         }

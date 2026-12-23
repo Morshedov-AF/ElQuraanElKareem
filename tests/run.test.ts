@@ -111,7 +111,7 @@ test('local tafsir data: every bundled book and the translation has 114 surah fi
   const folders = [...TAFSIR_EDITIONS.map((edition) => edition.folder), 'en-sahih'];
   for (const folder of folders) {
     const dir = `public/tafsir/${folder}`;
-    const files = readdirSync(dir).filter((name) => name.endsWith('.jsonz'));
+    const files = readdirSync(dir).filter((name) => /^\d+\.jsonz$/.test(name));
     assert.equal(files.length, 114, `${folder} surah files`);
     const first = JSON.parse(gunzipSync(readFileSync(`${dir}/1.jsonz`)).toString('utf8'));
     assert.equal(Array.isArray(first.blocks), true);
