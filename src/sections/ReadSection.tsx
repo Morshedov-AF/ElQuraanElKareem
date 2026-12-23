@@ -14,7 +14,7 @@ import type { Recitation, Reciter } from '../lib/reciters';
 import { getRiwayat } from '../lib/reciters';
 import { findDownloadCovering, unitRefForAyah } from '../lib/downloads';
 import { formatNumber, toArabicDigits } from '../lib/arabic';
-import { wordAudioUrl } from '../lib/tajweed';
+import { wordAudioUrl, tajweedHtml } from '../lib/tajweed';
 import { fetchWords, type WordInfo } from '../lib/wordData';
 import { highlightMatches } from '../lib/highlight';
 import { SurahStepper } from '../components/SurahStepper';
@@ -282,6 +282,24 @@ export function ReadSection({
     : null;
   const [showBookmarks, setShowBookmarks] = useState(false);
   const [hideText, setHideText] = useState(false);
+  const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sakina:tajweed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    const handler = () => {
+      try {
+        setTajweedEnabled(localStorage.getItem('sakina:tajweed') === '1');
+      } catch {
+        setTajweedEnabled(false);
+      }
+    };
+    window.addEventListener('sakina:tajweed-changed', handler);
+    return () => window.removeEventListener('sakina:tajweed-changed', handler);
+  }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const [infoAyah, setInfoAyah] = useState<{ surah: number; ayah: number } | null>(null);
   const noticeTimer = useRef<number | null>(null);
@@ -912,7 +930,9 @@ export function ReadSection({
                             part.text
                           ),
                         )
-                      : ayah.text}
+                      : tajweedEnabled
+                        ? <span dangerouslySetInnerHTML={{ __html: tajweedHtml(ayah.text) }} />
+                        : ayah.text}
                 </span>{' '}
                 <button
                   type="button"

@@ -5,3 +5,8 @@ shots
 *.log
 .DS_Store
 /freebuff-sites-build/
+
+# Local environment / secrets
+.env
+.env.local
+.env.*.local

@@ -115,17 +115,28 @@ function TafsirSurahBody({ edition, surah }: { edition: string; surah: number })
   );
 }
 
-function normalizeArabic(value: string): string {
-  return value
-    .replace(/[\u064B-\u065F\u0670]/g, '')
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/[ىئ]/g, 'ي')
-    .toLowerCase();
+/** Normalizes Arabic text for search and returns a map from normalized indices to original indices. */
+function normalizeArabic(value: string): { text: string; map: number[] } {
+  let out = '';
+  const map: number[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (/[\u064B-\u065F\u0670]/.test(ch)) continue;
+    let folded = ch;
+    if ('أإآٱ'.includes(ch)) folded = 'ا';
+    else if (ch === 'ة') folded = 'ه';
+    else if (ch === 'ى' || ch === 'ئ') folded = 'ي';
+    folded = folded.toLowerCase();
+    for (const c of folded) {
+      out += c;
+      map.push(i);
+    }
+  }
+  return { text: out, map };
 }
 
 /** Cached joined tafsir text for one edition, shared across searches. */
-const tafsirTextCache = new Map<string, { surah: number; text: string; normalized: string }[]>();
+const tafsirTextCache = new Map<string, { surah: number; text: string; normalized: string; map: number[] }[]>();
 
 function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
   const [openId, setOpenId] = useState<string | null>('1');
@@ -154,15 +165,18 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
     let cancelled = false;
     const controller = new AbortController();
     setSearching(true);
-    const nq = normalizeArabic(q);
+    const nqNorm = normalizeArabic(q);
+    const nq = nqNorm.text;
 
-    const filterTexts = (texts: { surah: number; text: string; normalized: string }[]) => {
+    const filterTexts = (texts: { surah: number; text: string; normalized: string; map: number[] }[]) => {
       const results: { surah: number; snippet: string }[] = [];
-      for (const { surah, text, normalized } of texts) {
+      for (const { surah, text, normalized, map } of texts) {
         const idx = normalized.indexOf(nq);
         if (idx >= 0) {
-          const start = Math.max(0, idx - 40);
-          const end = Math.min(text.length, idx + q.length + 40);
+          const startNorm = Math.max(0, idx - 40);
+          const endNorm = Math.min(normalized.length, idx + nq.length + 40);
+          const start = map[startNorm] ?? 0;
+          const end = (map[endNorm - 1] ?? text.length - 1) + 1;
           results.push({ surah, snippet: text.slice(start, end) });
         }
       }
@@ -175,11 +189,15 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
         if (!texts) {
           const index = await fetchTafsirIndex(edition, controller.signal);
           if (cancelled) return;
-          const built: { surah: number; text: string; normalized: string }[] = (index ?? []).map((r) => ({
-            surah: r.surah,
-            text: r.text,
-            normalized: normalizeArabic(r.text),
-          }));
+          const built: { surah: number; text: string; normalized: string; map: number[] }[] = (index ?? []).map((r) => {
+            const norm = normalizeArabic(r.text);
+            return {
+              surah: r.surah,
+              text: r.text,
+              normalized: norm.text,
+              map: norm.map,
+            };
+          });
           texts = built;
           tafsirTextCache.set(edition, texts);
         }
@@ -378,7 +396,7 @@ function MultiTafsirSearch({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: n
     let cancelled = false;
     const controller = new AbortController();
     setSearching(true);
-    const nq = normalizeArabic(q);
+    const nq = normalizeArabic(q).text;
     (async () => {
       try {
         const all = await Promise.all(
@@ -387,11 +405,14 @@ function MultiTafsirSearch({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: n
             if (!index) return [];
             const out: { edition: string; label: string; surah: number; snippet: string }[] = [];
             for (const r of index) {
-              const normalized = normalizeArabic(r.text);
+              const norm = normalizeArabic(r.text);
+              const normalized = norm.text;
               const idx = normalized.indexOf(nq);
               if (idx >= 0) {
-                const start = Math.max(0, idx - 40);
-                const end = Math.min(r.text.length, idx + q.length + 40);
+                const startNorm = Math.max(0, idx - 40);
+                const endNorm = Math.min(normalized.length, idx + nq.length + 40);
+                const start = norm.map[startNorm] ?? 0;
+                const end = (norm.map[endNorm - 1] ?? r.text.length - 1) + 1;
                 out.push({ edition: ed.id, label: ed.label, surah: r.surah, snippet: r.text.slice(start, end) });
               }
             }

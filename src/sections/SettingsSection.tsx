@@ -21,6 +21,8 @@ import { AudioDownloads } from '../components/AudioDownloads';
 import { useFitSelectText } from '../hooks/useFitSelectText';
 import { ChevronDownIcon, MoonIcon, SunIcon } from '../components/Icons';
 import { useLang } from '../lib/i18n';
+import { isCloudConfigured } from '../lib/supabase';
+import { cloudSignIn, cloudSignUp, cloudSignOut, cloudUser, cloudPush, cloudPull, type CloudUser } from '../lib/cloudSync';
 
 interface SettingsSectionProps {
   active: boolean;
@@ -141,6 +143,36 @@ export function SettingsSection({
     }
   }, [highContrast]);
 
+  const [tajweedColors, setTajweedColors] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sakina:tajweed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleTajweed = () => {
+    setTajweedColors((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem('sakina:tajweed', next ? '1' : '0');
+      } catch {
+        // Ignore storage failures.
+      }
+      window.dispatchEvent(new Event('sakina:tajweed-changed'));
+      return next;
+    });
+  };
+
+  const [cloudEmail, setCloudEmail] = useState('');
+  const [cloudPassword, setCloudPassword] = useState('');
+  const [cloudUserState, setCloudUserState] = useState<CloudUser | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<string>('');
+  const [cloudBusy, setCloudBusy] = useState(false);
+  useEffect(() => {
+    if (!isCloudConfigured()) return;
+    void cloudUser().then(setCloudUserState).catch(() => setCloudUserState(null));
+  }, []);
+
   useEffect(() => {
     if (downloadFocus) setActiveTab('download');
   }, [downloadFocus?.token]);
@@ -210,6 +242,70 @@ export function SettingsSection({
       ...searchOptions,
       exclude: allExcluded ? [] : SEARCH_EXCLUSION_OPTIONS.map((option) => option.id),
     });
+  };
+
+  const handleCloudSignIn = async () => {
+    setCloudBusy(true);
+    setCloudStatus('');
+    try {
+      await cloudSignIn(cloudEmail.trim(), cloudPassword);
+      setCloudUserState(await cloudUser());
+      setCloudStatus('تم تسجيل الدخول.');
+    } catch (err) {
+      setCloudStatus(err instanceof Error ? err.message : 'تعذّر تسجيل الدخول.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+  const handleCloudSignUp = async () => {
+    setCloudBusy(true);
+    setCloudStatus('');
+    try {
+      await cloudSignUp(cloudEmail.trim(), cloudPassword);
+      setCloudUserState(await cloudUser());
+      setCloudStatus('تم إنشاء الحساب. تحقّق من بريدك إن طُلب تأكيد.');
+    } catch (err) {
+      setCloudStatus(err instanceof Error ? err.message : 'تعذّر إنشاء الحساب.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+  const handleCloudSignOut = async () => {
+    setCloudBusy(true);
+    setCloudStatus('');
+    try {
+      await cloudSignOut();
+      setCloudUserState(null);
+      setCloudStatus('تم تسجيل الخروج.');
+    } catch (err) {
+      setCloudStatus(err instanceof Error ? err.message : 'تعذّر تسجيل الخروج.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+  const handleCloudPush = async () => {
+    setCloudBusy(true);
+    setCloudStatus('');
+    try {
+      await cloudPush();
+      setCloudStatus('تم رفع البيانات.');
+    } catch (err) {
+      setCloudStatus(err instanceof Error ? err.message : 'تعذّر الرفع.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+  const handleCloudPull = async () => {
+    setCloudBusy(true);
+    setCloudStatus('');
+    try {
+      await cloudPull();
+      setCloudStatus('تم جلب البيانات. أعد تحميل التطبيق لتطبيقها.');
+    } catch (err) {
+      setCloudStatus(err instanceof Error ? err.message : 'تعذّر الجلب.');
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
   return (
@@ -479,6 +575,86 @@ export function SettingsSection({
                 {highContrast ? 'مفعّل' : 'معطّل'}
               </button>
             </div>
+          </section>
+
+          <section className="settings-card card" aria-labelledby="settings-tajweed-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-tajweed-title">تجويد النص</h2>
+                <p>لوّن حروف التجويد داخل نص القرآن (تجريبي).</p>
+              </div>
+            </header>
+            <div className="khatm-row">
+              <span>تلوين التجويد</span>
+              <button
+                type="button"
+                className={`mode-btn${tajweedColors ? ' is-active' : ''}`}
+                onClick={toggleTajweed}
+                aria-pressed={tajweedColors}
+              >
+                {tajweedColors ? 'مفعّل' : 'معطّل'}
+              </button>
+            </div>
+          </section>
+
+          <section className="settings-card card" aria-labelledby="settings-cloud-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-cloud-title">مزامنة سحابية (Supabase)</h2>
+                <p>سجّل الدخول لرفع/جلب الإشارات والحفظ وموضع القراءة.</p>
+              </div>
+            </header>
+            {!isCloudConfigured() ? (
+              <p className="mafatih-search-hint">
+                غير مُعدّ: أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY في ملف .env.
+              </p>
+            ) : cloudUserState ? (
+              <>
+                <p className="khatm-status">مسجّل: {cloudUserState.email}</p>
+                <div className="data-backup-row">
+                  <button type="button" className="mode-btn" onClick={handleCloudPush} disabled={cloudBusy}>
+                    رفع
+                  </button>
+                  <button type="button" className="mode-btn" onClick={handleCloudPull} disabled={cloudBusy}>
+                    جلب
+                  </button>
+                  <button type="button" className="mode-btn" onClick={handleCloudSignOut} disabled={cloudBusy}>
+                    خروج
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <input
+                  type="email"
+                  className="ayah-jump-input mafatih-search-input"
+                  placeholder="البريد الإلكتروني"
+                  value={cloudEmail}
+                  onChange={(e) => setCloudEmail(e.target.value)}
+                  autoComplete="email"
+                />
+                <input
+                  type="password"
+                  className="ayah-jump-input mafatih-search-input"
+                  placeholder="كلمة المرور"
+                  value={cloudPassword}
+                  onChange={(e) => setCloudPassword(e.target.value)}
+                  autoComplete="current-password"
+                />
+                <div className="data-backup-row">
+                  <button type="button" className="mode-btn" onClick={handleCloudSignIn} disabled={cloudBusy}>
+                    دخول
+                  </button>
+                  <button type="button" className="mode-btn" onClick={handleCloudSignUp} disabled={cloudBusy}>
+                    إنشاء حساب
+                  </button>
+                </div>
+              </>
+            )}
+            {cloudStatus && <p className="mafatih-search-hint">{cloudStatus}</p>}
+            <p className="mafatih-search-hint" style={{ marginTop: 8 }}>
+              أنشئ جدول user_data (user_id uuid, payload jsonb, updated_at timestamptz) مع RLS.
+            </p>
           </section>
 
           <section className="settings-card card" aria-labelledby="settings-data-title">

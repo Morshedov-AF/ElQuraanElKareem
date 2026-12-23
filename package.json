@@ -24,6 +24,11 @@
     "@capacitor/local-notifications": "^9.0.1",
     "@capacitor/preferences": "^9.0.2",
     "@capacitor/share": "^9.0.2",
+    "@quran.ws/tajweed": "^0.4.0",
+    "@quran.ws/tajweed-annotations": "^0.3.0",
+    "@quran.ws/tajweed-rules": "^0.3.0",
+    "@quran.ws/tajweed-schemes": "^0.3.0",
+    "@supabase/supabase-js": "^2.121.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

@@ -65,6 +65,16 @@ To build a release APK, open the project in Android Studio with `npm run cap:ope
 - Prayer times permissions in `AndroidManifest.xml`: `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` for the GPS update, `POST_NOTIFICATIONS` for Android 13+ reminders, and `SCHEDULE_EXACT_ALARM` for on-time reminders (the local-notifications plugin falls back to inexact alarms when the user does not grant it). The local-notifications plugin also merges `RECEIVE_BOOT_COMPLETED` and `WAKE_LOCK` so scheduled reminders survive a restart.
 - Android navigation: old `/prayer-times` and `/prayer-times/settings` links open the «الأذان» page on the matching tab. The hardware back button on `/prayer-times/settings` returns to `/prayer-times`, on `/prayer-times` it returns to the «القرآن الكريم» page, and on the main app it exits. Incoming links for the app hosts stay inside the app and open the matching route; other links open in the system browser.
 
+## Cloud sync (optional)
+
+Cloud sync uses Supabase. It is off by default. To enable it:
+
+1. Create a Supabase project and run `supabase/migrations/001_user_data.sql` in its SQL editor.
+2. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. Restart the dev server (or rebuild for production).
+
+Full steps: see `SUPABASE_SETUP.md`.
+
 ## Data and verification
 
 The app is fully static and needs no API key at runtime. The text and audio URLs are bundled in `src/data/quran.json`.
