@@ -7651,4 +7651,4 @@ p { line-height: var(--text-line-height, 1.6); zoom: var(--text-scale, 1); }
 .read-section { zoom: calc(1 / var(--app-scale, 1)); }
 .read-section p { zoom: 1; }
 .read-section p { line-height: inherit; }
-h1, h2, h3, h4, h5, h6, button { zoom: var(--app-scale, 1); }
+h1, h2, h3, h4, h5, h6, button, .settings-card p, .misc-lead, [role="alert"], [role="status"] { zoom: var(--app-scale, 1); }
