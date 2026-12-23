@@ -418,7 +418,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-font-title">حجم خط التطبيق</h2>
-                <p>كبّر أو صغّر نص التطبيق دون تغيير خط النصوص.</p>
+                <p className="app-instruction">كبّر أو صغّر نص التطبيق دون تغيير خط النصوص.</p>
               </div>
             </header>
             <div className="font-row">
@@ -479,7 +479,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-text-font-title">حجم خط النصوص</h2>
-                <p>كبّر أو صغّر نصوص التطبيق دون تغيير خط المصحف.</p>
+                <p className="app-instruction">كبّر أو صغّر نصوص التطبيق دون تغيير خط المصحف.</p>
               </div>
             </header>
             <div className="font-row">
@@ -540,7 +540,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-khatm-title">الختمة</h2>
-                <p>هدف يومي وسلسلة إنجاز.</p>
+                <p className="app-instruction">هدف يومي وسلسلة إنجاز.</p>
               </div>
             </header>
             <div className="khatm-row">
@@ -562,7 +562,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-stats-title">إحصاءات القراءة</h2>
-                <p>ملخص القراءة خلال آخر 7 أيام.</p>
+                <p className="app-instruction">ملخص القراءة خلال آخر 7 أيام.</p>
               </div>
             </header>
             {(() => {
@@ -607,7 +607,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-notif-title">تذكير يومي</h2>
-                <p>تذكير بورد القراءة.</p>
+                <p className="app-instruction">تذكير بورد القراءة.</p>
               </div>
             </header>
             <div className="khatm-row">
@@ -626,7 +626,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-quran-font-title">خط القرآن</h2>
-                <p>اختر خطًا من الخطوط المتخصصة في كتابة المصحف. يُستخدم الخط المختار لنص القرآن فقط.</p>
+                <p className="app-instruction">اختر خطًا من الخطوط المتخصصة في كتابة المصحف. يُستخدم الخط المختار لنص القرآن فقط.</p>
               </div>
             </header>
             <div className="quran-font-preview" style={{ fontFamily: quranFont.family }}>
@@ -676,7 +676,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-mode-title">وضع القراءة</h2>
-                <p>اختر ألوانًا فاتحة أو داكنة للتطبيق كله.</p>
+                <p className="app-instruction">اختر ألوانًا فاتحة أو داكنة للتطبيق كله.</p>
               </div>
             </header>
             <div className="mode-options" role="group" aria-label="وضع القراءة">
@@ -705,7 +705,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-lang-title">لغة الواجهة</h2>
-                <p>اختر لغة واجهة التطبيق (التجربة).</p>
+                <p className="app-instruction">اختر لغة واجهة التطبيق (التجربة).</p>
               </div>
             </header>
             <div className="mode-options" role="group" aria-label="لغة الواجهة">
@@ -722,7 +722,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-a11y-title">إمكانية الوصول</h2>
-                <p>تباين عالٍ وأهداف لمس أكبر لتسهيل القراءة.</p>
+                <p className="app-instruction">تباين عالٍ وأهداف لمس أكبر لتسهيل القراءة.</p>
               </div>
             </header>
             <div className="khatm-row">
@@ -742,7 +742,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-tajweed-title">تجويد النص</h2>
-                <p>لوّن حروف التجويد داخل نص القرآن (تجريبي).</p>
+                <p className="app-instruction">لوّن حروف التجويد داخل نص القرآن (تجريبي).</p>
               </div>
             </header>
             <div className="khatm-row">
@@ -762,7 +762,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-cloud-title">مزامنة سحابية (Supabase)</h2>
-                <p>سجّل الدخول لرفع/جلب الإشارات والحفظ وموضع القراءة.</p>
+                <p className="app-instruction">سجّل الدخول لرفع/جلب الإشارات والحفظ وموضع القراءة.</p>
               </div>
             </header>
             {!isCloudConfigured() ? (
@@ -830,7 +830,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-data-title">نسخة احتياطية</h2>
-                <p>صدّر الإشارات وآخر موضع قراءة إلى ملف، أو استوردها على جهاز آخر.</p>
+                <p className="app-instruction">صدّر الإشارات وآخر موضع قراءة إلى ملف، أو استوردها على جهاز آخر.</p>
               </div>
             </header>
             <div className="data-backup-row">
@@ -862,7 +862,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-reciter-title">القارئ والرواية</h2>
-                <p>اختر من يتلو القرآن، ثم اختر الرواية التي يتلو بها.</p>
+                <p className="app-instruction">اختر من يتلو القرآن، ثم اختر الرواية التي يتلو بها.</p>
               </div>
             </header>
             <div className="reciter-fields">
@@ -961,7 +961,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-word-types-title">أنواع الكلمات</h2>
-                <p>
+                <p className="app-instruction">
                   تضيّق البحث على أنواع محددة. إذا لم تحدد نوعًا، يبحث التطبيق في كل الكلمات. ويمكن البحث بنوع
                   وحده دون كتابة كلمة.
                 </p>
@@ -1014,7 +1014,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-exclude-title">استبعاد من البحث</h2>
-                <p>
+                <p className="app-instruction">
                   علّم القواعد التي تريد استبعاد كلماتها من نتائج البحث وأعداده. الكلمات المستبعدة لا تظهر ولا تُعدّ
                   ولا تُلوَّن في نتائج البحث.
                 </p>
@@ -1064,7 +1064,7 @@ export function SettingsSection({
             <header className="settings-head">
               <div>
                 <h2 id="settings-morph-title">قواعد الصرف الإضافية</h2>
-                <p>
+                <p className="app-instruction">
                   شغّل أو أوقف كل قاعدة على حدة. القواعد المفعّلة تُستخدم في البحث والإحصاء. الأرقام تبيّن عدد مرات
                   ورود كل كلمة.
                 </p>
