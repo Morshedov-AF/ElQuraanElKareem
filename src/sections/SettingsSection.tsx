@@ -22,7 +22,7 @@ import { useFitSelectText } from '../hooks/useFitSelectText';
 import { ChevronDownIcon, MoonIcon, SunIcon } from '../components/Icons';
 import { useLang } from '../lib/i18n';
 import { isCloudConfigured } from '../lib/supabase';
-import { cloudSignIn, cloudSignUp, cloudSignOut, cloudUser, cloudPush, cloudPull, cloudResendConfirmation, type CloudUser } from '../lib/cloudSync';
+import { cloudSignIn, cloudSignUp, cloudSignOut, cloudUser, cloudPush, cloudPull, cloudResendConfirmation, CloudSyncConflictError, type CloudUser } from '../lib/cloudSync';
 
 interface SettingsSectionProps {
   active: boolean;
@@ -318,7 +318,22 @@ export function SettingsSection({
       await cloudPush();
       setCloudStatus('تم رفع البيانات.');
     } catch (err) {
-      setCloudStatus(err instanceof Error ? err.message : 'تعذّر الرفع.');
+      if (err instanceof CloudSyncConflictError) {
+        const detail = err.conflictingKeys && err.conflictingKeys.length > 0 ? ` (${err.conflictingKeys.join(', ')})` : '';
+        const ok = window.confirm(`السحابة تحتوي على تغييرات أحدث${detail}. استبدالها بالبيانات المحلية؟`);
+        if (ok) {
+          try {
+            await cloudPush({ force: true });
+            setCloudStatus('تم رفع البيانات.');
+          } catch (e) {
+            setCloudStatus(e instanceof Error ? e.message : 'تعذّر الرفع.');
+          }
+        } else {
+          setCloudStatus('تم الإلغاء. استخدم «جلب» للاحتفاظ ببيانات السحابة.');
+        }
+      } else {
+        setCloudStatus(err instanceof Error ? err.message : 'تعذّر الرفع.');
+      }
     } finally {
       setCloudBusy(false);
     }
@@ -327,10 +342,26 @@ export function SettingsSection({
     setCloudBusy(true);
     setCloudStatus('');
     try {
-      await cloudPull();
-      setCloudStatus('تم جلب البيانات. أعد تحميل التطبيق لتطبيقها.');
+      const applied = await cloudPull();
+      if (applied) setCloudStatus('تم جلب البيانات. أعد تحميل التطبيق لتطبيقها.');
+      else setCloudStatus('البيانات المحلية أحدث أو محدّثة. لم يتم التغيير.');
     } catch (err) {
-      setCloudStatus(err instanceof Error ? err.message : 'تعذّر الجلب.');
+      if (err instanceof CloudSyncConflictError) {
+        const detail = err.conflictingKeys && err.conflictingKeys.length > 0 ? ` (${err.conflictingKeys.join(', ')})` : '';
+        const ok = window.confirm(`تم تعديل البيانات محلياً وسحابياً${detail}. استبدال المحلي ببيانات السحابة؟`);
+        if (ok) {
+          try {
+            await cloudPull({ force: true });
+            setCloudStatus('تم جلب البيانات. أعد تحميل التطبيق لتطبيقها.');
+          } catch (e) {
+            setCloudStatus(e instanceof Error ? e.message : 'تعذّر الجلب.');
+          }
+        } else {
+          setCloudStatus('تم الإلغاء. استخدم «رفع» للاحتفاظ بالبيانات المحلية.');
+        }
+      } else {
+        setCloudStatus(err instanceof Error ? err.message : 'تعذّر الجلب.');
+      }
     } finally {
       setCloudBusy(false);
     }

@@ -29,6 +29,8 @@ const SEARCH_OPTIONS_KEY = 'sakina:search-options';
 const NOTES_KEY = 'sakina:bookmark-notes';
 const TAFSIR_EDITION_KEY = 'sakina:tafsir-edition';
 const HIFZ_KEY = 'sakina:hifz';
+const LOCAL_UPDATED_KEY = 'sakina:local-updated';
+let suppressLocalTouch = false;
 
 /** Multipliers for the Quran text in the reader, from smallest to largest. */
 export const FONT_SCALES = [0.85, 1, 1.15, 1.3, 1.5];
@@ -63,6 +65,22 @@ function writeJson(key: string, value: unknown) {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Ignore storage failures; the app still works for this session.
+  }
+  touchLocalData();
+}
+
+/** Suppress automatic local-change timestamps (used while applying remote data). */
+export function setSuppressLocalTouch(value: boolean) {
+  suppressLocalTouch = value;
+}
+
+/** Record that local data changed now. */
+export function touchLocalData() {
+  if (suppressLocalTouch) return;
+  try {
+    window.localStorage.setItem(LOCAL_UPDATED_KEY, new Date().toISOString());
+  } catch {
+    // Ignore storage failures.
   }
 }
 
@@ -241,6 +259,16 @@ export function loadQuranFontId(): string {
 
 export function saveQuranFontId(id: string) {
   writeJson(QURAN_FONT_KEY, id);
+}
+
+/** Returns hifz items whose due time is at or before `now`. */
+export function getDueHifz(now: number = Date.now()): HifzItem[] {
+  return loadHifz().filter((item) => item.due <= now);
+}
+
+/** Alias used by notification helpers. */
+export function getDueHifzItems(now: number = Date.now()): HifzItem[] {
+  return getDueHifz(now);
 }
 
 /** Download size choice: one juz, one hizb or one quarter. */

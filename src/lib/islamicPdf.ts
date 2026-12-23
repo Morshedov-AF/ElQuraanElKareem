@@ -400,27 +400,6 @@ export async function exportPrayerYearPdf(
   return deliverPdfFile(`PrayerTimes-${year}.pdf`, pdf, `أوقات الصلاة ${year}`);
 }
 
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (current && ctx.measureText(candidate).width > maxWidth) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
-}
-
 function drawSectionTitle(ctx: CanvasRenderingContext2D, y: number, title: string): number {
   const right = CONTENT.left + CONTENT.width;
   ctx.textAlign = 'right';
@@ -438,6 +417,19 @@ function drawSectionTitle(ctx: CanvasRenderingContext2D, y: number, title: strin
   return y + 62;
 }
 
+/** Header used on every page of the word card report. */
+function createWordShell(word: string): Shell {
+  const { canvas, ctx } = createPdfCanvas();
+  ctx.direction = 'rtl';
+  ctx.textBaseline = 'middle';
+  paintFrame(ctx);
+  drawCentered(ctx, BASMALA, 88, `400 30px ${FONT_TITLE}`, C.greenDeep);
+  drawDivider(ctx, 124);
+  drawCentered(ctx, `بطاقة «${word}»`, 172, `400 44px ${FONT_TITLE}`, C.greenDeep);
+  drawDivider(ctx, 210);
+  return { canvas, ctx, y: 238 };
+}
+
 /** Builds a printable PDF report for the word statistics card. */
 export async function exportWordCardPdf(
   info: WordInfo,
@@ -445,17 +437,13 @@ export async function exportWordCardPdf(
 ): Promise<PdfDeliveryResult> {
   await ensureIslamicFonts();
   const pages: HTMLCanvasElement[] = [];
-  let shell = createShell({
-    title: 'بطاقة الكلمة',
-    subtitle: `إحصاء كلمة «${info.word}» في القرآن الكريم`,
-    meta: ['تطبيق القرآن الكريم · الحساب يتم على الجهاز بدون اتصال'],
-  });
+  let shell = createWordShell(info.word);
   pages.push(shell.canvas);
   let ctx = shell.ctx;
   let y = shell.y;
 
   const startCompactPage = () => {
-    shell = createShell({ title: 'بطاقة الكلمة', subtitle: `كلمة «${info.word}»` }, true);
+    shell = createWordShell(info.word);
     pages.push(shell.canvas);
     ctx = shell.ctx;
     y = shell.y;
@@ -481,14 +469,16 @@ export async function exportWordCardPdf(
   ctx.fillText(info.word, PDF_PAGE.width / 2, y + bannerHeight / 2 + 4);
   y += bannerHeight + 22;
 
-  // Three number tiles: count, ayahs, surahs.
+  // Four number tiles: count, ayahs, surahs, and percentage.
   const gap = 16;
-  const tileWidth = (CONTENT.width - gap * 2) / 3;
+  const tileWidth = (CONTENT.width - gap * 3) / 4;
   const tileHeight = 142;
+  const percent = totalWords > 0 ? (info.count / totalWords) * 100 : 0;
   const tiles = [
     { label: 'التكرار في القرآن الكريم', value: formatNumber(info.count), note: 'مرة' },
     { label: 'الآيات', value: formatNumber(info.ayahs.length), note: 'آية' },
     { label: 'السور', value: formatNumber(info.surahs.length), note: 'سورة' },
+    { label: 'النسبة في القرآن الكريم', value: `${formatDecimal(percent, 2)}٪`, note: 'من إجمالي الكلمات' },
   ];
   ensure(tileHeight + 16);
   tiles.forEach((tile, index) => {
@@ -503,28 +493,16 @@ export async function exportWordCardPdf(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = C.muted;
-    ctx.font = `400 22px ${FONT_BODY}`;
+    ctx.font = `400 20px ${FONT_BODY}`;
     ctx.fillText(tile.label, x + tileWidth / 2, y + 30);
     ctx.fillStyle = C.greenDeep;
-    ctx.font = `400 50px ${FONT_TITLE}`;
+    ctx.font = `400 46px ${FONT_TITLE}`;
     ctx.fillText(tile.value, x + tileWidth / 2, y + 76);
     ctx.fillStyle = C.goldDeep;
-    ctx.font = `400 22px ${FONT_BODY}`;
+    ctx.font = `400 21px ${FONT_BODY}`;
     ctx.fillText(tile.note, x + tileWidth / 2, y + 116);
   });
-  y += tileHeight + 12;
-
-  const percent = totalWords > 0 ? (info.count / totalWords) * 100 : 0;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = C.muted;
-  ctx.font = `400 25px ${FONT_BODY}`;
-  ctx.fillText(
-    `${formatDecimal(percent, 2)}٪ من إجمالي كلمات القرآن الكريم`,
-    PDF_PAGE.width / 2,
-    y + 18,
-  );
-  y += 52;
+  y += tileHeight + 20;
 
   // Counted forms as chips.
   if (info.forms.length > 1) {
@@ -579,21 +557,7 @@ export async function exportWordCardPdf(
       }
       y += chipHeight + chipGap;
     }
-    ctx.font = `400 23px ${FONT_BODY}`;
-    const noteLines = wrapText(
-      ctx,
-      'هذا العدد يطابق نتائج البحث: يجمع الكلمة مع الكلمات الملحقة بها.',
-      CONTENT.width,
-    );
-    ctx.textAlign = 'right';
-    ctx.fillStyle = C.muted;
-    for (const line of noteLines) {
-      ensure(32);
-      ctx.font = `400 23px ${FONT_BODY}`;
-      ctx.fillText(line, CONTENT.left + CONTENT.width, y + 14);
-      y += 30;
-    }
-    y += 14;
+    y += 10;
   }
 
   // Most frequent surahs table.
@@ -603,7 +567,7 @@ export async function exportWordCardPdf(
   ];
   const surahRowHeight = 36;
   ensure(62 + 48 + surahRowHeight * 2);
-  y = drawSectionTitle(ctx, y, 'أكثر السور ظهورًا');
+  y = drawSectionTitle(ctx, y, 'سور الظهور');
   drawTableHeader(ctx, CONTENT.left, y, surahColumns, 44);
   y += 44;
   info.surahs.forEach((surah, index) => {
@@ -624,11 +588,7 @@ export async function exportWordCardPdf(
 
   // All occurrence positions in three columns.
   ensure(62 + 60);
-  y = drawSectionTitle(
-    ctx,
-    y,
-    `مواضع الظهور (${formatNumber(info.ayahs.length)} آية في ${formatNumber(info.surahs.length)} سورة)`,
-  );
+  y = drawSectionTitle(ctx, y, 'مواضع الظهور');
   const gridGap = 12;
   const cellWidth = (CONTENT.width - gridGap * 2) / 3;
   const cellHeight = 36;
@@ -657,7 +617,7 @@ export async function exportWordCardPdf(
     y += cellHeight;
   }
 
-  finishPages(pages, `تطبيق القرآن الكريم · بطاقة الكلمة «${info.word}»`);
+  finishPages(pages, `بطاقة «${info.word}»`);
   const pdf = canvasesToPdf(pages);
-  return deliverPdfFile('WordCard.pdf', pdf, `بطاقة الكلمة ${info.word}`);
+  return deliverPdfFile('WordCard.pdf', pdf, `بطاقة «${info.word}»`);
 }

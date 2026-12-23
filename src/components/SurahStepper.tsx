@@ -96,7 +96,7 @@ export function SurahStepper({
           ))}
           {surahs.map((item) => (
             <option key={item.number} value={item.number}>
-              {`${item.name} "${item.revelation}" (${ayahCountText(item.ayahCount)})`}
+              {`${item.number}-${item.name} "${item.revelation}" (${ayahCountText(item.ayahCount)})`}
             </option>
           ))}
           {specialPagesAfter.map((page) => (

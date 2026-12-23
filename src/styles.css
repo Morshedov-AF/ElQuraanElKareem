@@ -636,12 +636,39 @@ button:disabled {
 
 .mushaf-page-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, auto);
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  grid-template-areas:
+    'prev title next'
+    'jumps jumps jumps';
   align-items: center;
   gap: 8px;
   margin: 4px 0 0;
   padding: 2px 0 10px;
   border-bottom: 1px solid var(--line);
+}
+
+.mushaf-page-head .page-prev,
+.mushaf-page-head .page-prev-spacer {
+  grid-area: prev;
+}
+
+.mushaf-page-head .mushaf-page-title {
+  grid-area: title;
+}
+
+.mushaf-page-head .page-next,
+.mushaf-page-head .page-next-spacer {
+  grid-area: next;
+}
+
+.mushaf-jump-row {
+  grid-area: jumps;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  min-width: 0;
 }
 
 .mushaf-page-title {
@@ -735,7 +762,6 @@ button:disabled {
 .ayah.is-target {
   background: linear-gradient(270deg, rgba(246, 234, 211, 0.98), rgba(246, 234, 211, 0.22)) center /
     100% 74% no-repeat;
-  box-shadow: inset -3px 0 0 var(--gold);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -2863,6 +2889,13 @@ button:disabled {
 
 /* ---------- Mini player (shown on sections other than Listen) ---------- */
 
+.mini-player-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.25);
+}
+
 .mini-player {
   position: fixed;
   left: 50%;
@@ -3410,6 +3443,11 @@ button:disabled {
 
   .stats-details.is-empty {
     display: block;
+  }
+
+  .stats-layout.is-word {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'details';
   }
 }
 
@@ -6261,9 +6299,9 @@ button:disabled {
   align-items: center;
   gap: 8px;
   margin: 8px 0 10px;
-  color: var(--green-deep);
-  font-size: 0.82rem;
-  font-weight: 600;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .tafsir-book-jump select {
@@ -7123,13 +7161,14 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   margin-inline-start: auto;
-  width: 34px;
-  height: 34px;
+  padding: 6px 12px;
   border: 1px solid var(--green-line);
   border-radius: 999px;
   background: var(--green-soft);
   color: var(--green-deep);
+  font-weight: 600;
   transition: background 0.2s ease, border-color 0.2s ease;
 }
 
@@ -7319,6 +7358,9 @@ button:disabled {
 .info-note-box { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .info-note-input { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line, #d8d2c4); background: var(--surface, #fff); color: var(--ink); font: inherit; resize: vertical; }
 .info-note-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.info-note-actions-centered { justify-content: center; }
+.ayah-info-title { color: var(--green-deep); font-size: 0.92rem; font-weight: 700; text-align: center; margin: 0 0 10px; }
+.read-confirm-actions-left { justify-content: flex-end; }
 .info-note-saved { color: var(--green); font-size: 0.8rem; font-weight: 700; }
 
 /* Hifz spaced-repetition review */

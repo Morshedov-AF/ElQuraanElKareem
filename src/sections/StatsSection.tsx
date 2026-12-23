@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { buildFrequentWords, corpus, countCorpusTotals, quran, searchWordInfo } from '../lib/corpus';
 import { formatDecimal, formatNumber, toArabicDigits } from '../lib/arabic';
 import type { SearchOptions } from '../lib/arabic';
-import { ChartIcon, CloseIcon, DownloadIcon } from '../components/Icons';
+import { ChartIcon, DownloadIcon } from '../components/Icons';
 import { exportWordCardPdf } from '../lib/islamicPdf';
 import { useToast } from '../hooks/useToast';
 
@@ -21,8 +21,6 @@ interface StatsSectionProps {
 const TOP_START = 20;
 const TOP_STEP = 20;
 const TOP_MAX = 100;
-const OCC_START = 24;
-const OCC_STEP = 30;
 
 export function StatsSection({
   active,
@@ -30,12 +28,10 @@ export function StatsSection({
   searchOptions,
   selectedWord,
   onSelectWord,
-  onClearWord,
   onOpenAyah,
 }: StatsSectionProps) {
   const options = searchOptions ?? { matchMode: 'exact' as const, wordTypes: [], exclude: [] };
   const [topLimit, setTopLimit] = useState(TOP_START);
-  const [occLimit, setOccLimit] = useState(OCC_START);
   const [exportingPdf, setExportingPdf] = useState(false);
   const detailsRef = useRef<HTMLElement | null>(null);
   const { message, showToast } = useToast();
@@ -59,10 +55,6 @@ export function StatsSection({
   const topSurahs = info ? info.surahs.slice(0, 5) : [];
   const maxSurahCount = topSurahs[0]?.count ?? 1;
   const percent = info ? (info.count / corpus.totalWords) * 100 : 0;
-
-  useEffect(() => {
-    setOccLimit(OCC_START);
-  }, [selectedWord]);
 
   const handleExportPdf = async () => {
     if (!info) return;
@@ -118,7 +110,7 @@ export function StatsSection({
         </div>
       </div>
 
-      <div className="stats-layout">
+      <div className={`stats-layout${info ? ' is-word' : ''}`}>
         <aside
           ref={detailsRef}
           className={`stats-details card${info ? '' : ' is-empty'}`}
@@ -128,7 +120,7 @@ export function StatsSection({
             <>
               <div className="details-head">
                 <div>
-                  <h2 className="details-word">بطاقة {info.word}</h2>
+                  <h2 className="details-word">بطاقة «{info.word}»</h2>
                 </div>
                 <div className="details-actions">
                   <button
@@ -140,28 +132,15 @@ export function StatsSection({
                     <DownloadIcon size={15} />
                     {exportingPdf ? 'جارٍ التصدير…' : 'تصدير PDF'}
                   </button>
-                  <button type="button" className="icon-btn" onClick={onClearWord} aria-label="إغلاق تفاصيل الكلمة">
-                    <CloseIcon size={18} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="details-metrics">
-                <div className="details-count">
-                  <strong>{formatNumber(info.count)}</strong>
-                  <span>مرة في القرآن الكريم</span>
-                </div>
-                <div className="details-meta">
-                  <span>{formatDecimal(percent, 2)}٪ من إجمالي الكلمات</span>
-                  <span>
-                    في <strong>{formatNumber(info.ayahs.length)}</strong> آية · <strong>{formatNumber(info.surahs.length)}</strong> سورة
-                  </span>
                 </div>
               </div>
 
               {info.forms.length > 1 && (
                 <div className="details-section details-forms">
-                  <h3>أشكال الكلمة المحتسبة</h3>
+                  <div className="details-section-head">
+                    <h3>أشكال الكلمة المحتسبة</h3>
+                    <span>{formatNumber(info.count)} مرة - {formatDecimal(percent, 2)}٪</span>
+                  </div>
                   <ul className="form-chips">
                     {info.forms.map((form) => (
                       <li key={form.word}>
@@ -177,7 +156,10 @@ export function StatsSection({
               )}
 
               <div className="details-section">
-                <h3>أكثر السور ظهورًا</h3>
+                <div className="details-section-head">
+                  <h3>أكثر السور ظهورًا</h3>
+                  <span>{topSurahs.map((s) => s.surahNumber).join('، ')}</span>
+                </div>
                 <ul className="surah-rank">
                   {topSurahs.map((surah) => (
                     <li key={surah.surahNumber}>
@@ -199,7 +181,7 @@ export function StatsSection({
                   <span>{formatNumber(info.ayahs.length)} آية</span>
                 </div>
                 <div className="occ-list">
-                  {info.ayahs.slice(0, occLimit).map((occ) => (
+                  {info.ayahs.map((occ) => (
                     <button
                       key={`${occ.ayah.surahNumber}:${occ.ayah.ayahNumber}`}
                       type="button"
@@ -214,15 +196,7 @@ export function StatsSection({
                     </button>
                   ))}
                 </div>
-                {occLimit < info.ayahs.length && (
-                  <button
-                    type="button"
-                    className="btn-text"
-                    onClick={() => setOccLimit((limit) => limit + OCC_STEP)}
-                  >
-                    عرض المزيد من المواضع ({formatNumber(info.ayahs.length - occLimit)})
-                  </button>
-                )}
+
               </div>
             </>
           ) : (
@@ -239,6 +213,7 @@ export function StatsSection({
           )}
         </aside>
 
+        {!info && (
         <section className="stats-table-card card" aria-labelledby="words-table-title">
           <header className="table-head">
             <div>
@@ -318,6 +293,7 @@ export function StatsSection({
             )}
           </footer>
         </section>
+        )}
       </div>
 
       {message && (

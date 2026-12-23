@@ -234,16 +234,13 @@ async function copyToClipboard(text: string): Promise<boolean> {
 /** Uses the phone share sheet when the browser has one, otherwise copies the text. */
 async function shareAyah(ayah: RawAyah, surahName: string): Promise<'shared' | 'copied' | 'failed' | 'cancelled'> {
   const text = buildShareText(ayah, surahName);
-  if (typeof navigator.share === 'function') {
-    try {
-      await navigator.share({ text });
-      return 'shared';
-    } catch (error) {
-      // The user closed the share sheet: do nothing.
-      if ((error as { name?: string } | null)?.name === 'AbortError') return 'cancelled';
-    }
+  const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  try {
+    window.open(url, '_blank');
+    return 'shared';
+  } catch {
+    return (await copyToClipboard(text)) ? 'copied' : 'failed';
   }
-  return (await copyToClipboard(text)) ? 'copied' : 'failed';
 }
 
 export function ReadSection({
@@ -429,6 +426,8 @@ export function ReadSection({
   const onlineReciters = reciters.filter((reciter) => !offlineSet.has(reciter.id));
   const riwayat = getRiwayat(reciters.find((item) => item.id === recitation.reciterId) ?? reciters[0]);
   const playingIndex = player.hasStarted ? player.index : -1;
+  const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
+  const tapTimer = useRef<number | null>(null);
   // The verse that asked the user before it plays.
   const [pending, setPending] = useState<{ index: number; ayah: number } | null>(null);
   const [jumpAyah, setJumpAyah] = useState('');
@@ -513,9 +512,7 @@ export function ReadSection({
   // A tap on the verse text starts or stops its recitation. Buttons inside the
   // verse keep their own actions. A verse that is not saved on the device asks
   // first before it plays over the internet.
-  const handleAyahClick = (n: number, event: MouseEvent<HTMLParagraphElement>) => {
-    if ((event.target as HTMLElement).closest('button')) return;
-    if (window.getSelection()?.toString()) return;
+  const playAyah = (n: number) => {
     const index = surah.ayahs.findIndex((item) => item.n === n);
     if (index < 0) return;
     if (player.hasStarted && player.index === index) {
@@ -527,6 +524,25 @@ export function ReadSection({
       return;
     }
     openPrompt(index);
+  };
+
+  const handleAyahClick = (n: number, event: MouseEvent<HTMLParagraphElement>) => {
+    if ((event.target as HTMLElement).closest('button')) return;
+    if (window.getSelection()?.toString()) return;
+    const index = surah.ayahs.findIndex((item) => item.n === n);
+    if (index < 0) return;
+    // Single tap highlights the verse; a second tap within a short time plays it.
+    if (tapTimer.current !== null) {
+      window.clearTimeout(tapTimer.current);
+      tapTimer.current = null;
+      setHighlightedAyah(n);
+      playAyah(n);
+      return;
+    }
+    setHighlightedAyah(n);
+    tapTimer.current = window.setTimeout(() => {
+      tapTimer.current = null;
+    }, 300);
   };
 
   const listenOnline = () => {
@@ -696,6 +712,24 @@ export function ReadSection({
               >
                 إخفاء
               </button>
+              {player.isLoading && <span className="spinner small" aria-hidden="true" />}
+              <button
+                type="button"
+                className="ayah-jump-compact"
+                onClick={() => {
+                  const value = window.prompt('رقم الآية (1-' + surah.ayahs.length + ')', '');
+                  if (value === null) return;
+                  const n = Number(value);
+                  if (!Number.isFinite(n) || n < 1 || n > surah.ayahs.length) return;
+                  onOpenAyah(surah.number, n);
+                }}
+                aria-label="الانتقال إلى آية"
+                title="الانتقال إلى آية"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
             </div>
           </div>
         )}
@@ -703,19 +737,19 @@ export function ReadSection({
 
       {specialDef ? (
         <header className="mushaf-page-head special-page-head">
-          <span className="page-nav-spacer" aria-hidden="true" />
+          <span className="page-nav-spacer page-prev-spacer" aria-hidden="true" />
           <div className="mushaf-page-title">
             <strong>{specialDef.title}</strong>
             <span>{specialDef.subtitle}</span>
           </div>
-          <span className="page-nav-spacer" aria-hidden="true" />
+          <span className="page-nav-spacer page-next-spacer" aria-hidden="true" />
         </header>
       ) : (
         <header className="mushaf-page-head">
           {pages.length > 1 ? (
             <button
               type="button"
-              className="page-icon-btn"
+              className="page-icon-btn page-prev"
               onClick={() => goToPage(safePageIndex - 1)}
               disabled={safePageIndex === 0}
               aria-label="الصفحة السابقة"
@@ -724,7 +758,7 @@ export function ReadSection({
               <ChevronRightIcon size={20} />
             </button>
           ) : (
-            <span className="page-nav-spacer" aria-hidden="true" />
+            <span className="page-nav-spacer page-prev-spacer" aria-hidden="true" />
           )}
           <div className="mushaf-page-title">
             <strong>
@@ -737,7 +771,7 @@ export function ReadSection({
           {pages.length > 1 ? (
             <button
               type="button"
-              className="page-icon-btn"
+              className="page-icon-btn page-next"
               onClick={() => goToPage(safePageIndex + 1)}
               disabled={safePageIndex === pages.length - 1}
               aria-label="الصفحة التالية"
@@ -746,8 +780,9 @@ export function ReadSection({
               <ChevronLeftIcon size={20} />
             </button>
           ) : (
-            <span className="page-nav-spacer" aria-hidden="true" />
+            <span className="page-nav-spacer page-next-spacer" aria-hidden="true" />
           )}
+          <div className="mushaf-jump-row">
           <form
             className="ayah-jump"
             onSubmit={(event) => {
@@ -805,24 +840,8 @@ export function ReadSection({
                 مصحف
               </button>
             </form>
-            <button
-            type="button"
-            className="ayah-jump-compact"
-            onClick={() => {
-              const value = window.prompt('رقم الآية (1-' + surah.ayahs.length + ')', '');
-              if (value === null) return;
-              const n = Number(value);
-              if (!Number.isFinite(n) || n < 1 || n > surah.ayahs.length) return;
-              onOpenAyah(surah.number, n);
-            }}
-            aria-label="الانتقال إلى آية"
-            title="الانتقال إلى آية"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </button>
-        </header>
+          </div>
+          </header>
       )}
 
       </div>
@@ -889,11 +908,12 @@ export function ReadSection({
             const isTarget = target?.surah === surah.number && target.ayah === ayah.n;
             const isSaved = bookmarks.some((ref) => ref.surah === surah.number && ref.ayah === ayah.n);
             const isPlaying = ayah.n - 1 === playingIndex;
+            const isHighlighted = highlightedAyah === ayah.n;
             return (
               <p
                 key={ayah.n}
                 id={`ayah-${surah.number}-${ayah.n}`}
-                className={`ayah ayah-click${isTarget ? ' is-target' : ''}${isPlaying ? ' is-playing' : ''}`}
+                className={`ayah ayah-click${isTarget || isHighlighted ? ' is-target' : ''}${isPlaying ? ' is-playing' : ''}`}
                 data-ayah={ayah.n}
                 onClick={(event) => handleAyahClick(ayah.n, event)}
               >

@@ -7,6 +7,7 @@ import type { SpecialPageId } from './data/reader-pages';
 import { normalizePath, useAppRouter } from './lib/router';
 import { usePrayerSettings } from './lib/prayerSettings';
 import { notificationsSupported, syncPrayerNotifications } from './lib/prayerNotifications';
+import { hifzNotificationsSupported, syncHifzNotifications } from './lib/hifzNotifications';
 import { corpus, quran } from './lib/corpus';
 import { AVAILABLE_RECITERS, getRecitation, resolveRiwayahId } from './lib/reciters';
 import { getQuranFont } from './lib/quranFonts';
@@ -659,7 +660,9 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
       )}
 
       {showMiniPlayer && (
-        <div className="mini-player" role="region" aria-label="مشغل التلاوة المصغر">
+        <>
+          <div className="mini-player-backdrop" onClick={() => player.stop()} aria-hidden="true" />
+          <div className="mini-player" role="region" aria-label="مشغل التلاوة المصغر">
           <div className="mini-seek-row">
             <span className="mini-time" dir="ltr">
               {formatTime(player.currentTime)}
@@ -797,6 +800,7 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
             </button>
           </div>
         </div>
+        </>
       )}
 
       <nav className="bottom-nav" aria-label="التنقل الرئيسي">
@@ -851,6 +855,15 @@ export default function App() {
     }, 350);
     return () => window.clearTimeout(timer);
   }, [settings]);
+
+  // Schedule reminders for hifz items that are due.
+  useEffect(() => {
+    if (!hifzNotificationsSupported()) return;
+    const timer = window.setTimeout(() => {
+      void syncHifzNotifications();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Android hardware back button and incoming links.
   useEffect(() => {

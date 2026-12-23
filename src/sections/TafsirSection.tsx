@@ -203,12 +203,12 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
       </h2>
       <p className="tafsir-book-author">{author}</p>
       <label className="tafsir-book-jump">
-        <span>انتقل إلى سورة:</span>
+        <span className="tafsir-jump-label">انتقل إلى سورة:</span>
         <select value={openId ?? ''} onChange={(event) => jump(event.target.value)}>
           <option value="" disabled>اختر سورة</option>
           {quran.surahs.map((surah) => (
             <option key={surah.number} value={String(surah.number)}>
-              سورة {surah.name}
+              {surah.number}-{surah.name}
             </option>
           ))}
         </select>
@@ -267,7 +267,7 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
             <Fold
               key={key}
               sticky
-              title={`سورة ${surah.name}`}
+              title={`${surah.number}-${surah.name}`}
               meta={`${formatNumber(surah.ayahs.length)} آيات`}
               open={openId === key}
               onToggle={() => toggle(key)}

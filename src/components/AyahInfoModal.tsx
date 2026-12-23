@@ -120,7 +120,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
   return (
     <div className="read-confirm-overlay" onClick={onClose}>
       <div className="read-confirm-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560, textAlign: 'right' }}>
-        <h3>تفسير وترجمة — {surah}:{ayah}</h3>
+        <h3 className="ayah-info-title">سورة({surah}) - آية({ayah})</h3>
         <label className="info-tafsir-select">
           <span>الترجمة:</span>
           <select value={translationEdition} onChange={(e) => changeTranslation(e.target.value)}>
@@ -165,7 +165,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
             onChange={(e) => { setNote(e.target.value); setNoteSaved(false); }}
             placeholder="اكتب ملاحظتك هنا…"
           />
-          <div className="info-note-actions">
+          <div className="info-note-actions info-note-actions-centered">
             <button type="button" className="mode-btn" onClick={saveNote}>حفظ الملاحظة</button>
             {noteSaved && <span className="info-note-saved">تم الحفظ</span>}
             <button
@@ -178,7 +178,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
             </button>
           </div>
         </div>
-        <div className="read-confirm-actions">
+        <div className="read-confirm-actions read-confirm-actions-left">
           <button type="button" className="mode-btn" onClick={onClose}>إغلاق</button>
         </div>
       </div>

@@ -6,19 +6,23 @@ import { initPrayerSettings } from './lib/prayerSettings';
 import './fonts.css';
 import './styles.css';
 
-// Remove any service worker left by older versions and clear its cached app shell.
-if ('serviceWorker' in navigator) {
-  void navigator.serviceWorker.getRegistrations().then((registrations) => {
-    registrations.forEach((registration) => {
-      void registration.unregister();
+// Register the offline app-shell service worker in production builds.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  const registerServiceWorker = () => {
+    void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+      // Registration is optional; the app still works online.
     });
-  });
+  };
+  if (document.readyState === 'complete') registerServiceWorker();
+  else window.addEventListener('load', registerServiceWorker, { once: true });
 }
 if ('caches' in window) {
   void caches.keys().then((keys) => {
     keys.forEach((key) => {
-      // Keep offline audio caches (sakina-audio-*); drop the old app-shell caches.
-      if (key.startsWith('sakina-') && !key.startsWith('sakina-audio-')) void caches.delete(key);
+      // Keep offline audio caches and the current app-shell cache.
+      if (key.startsWith('sakina-audio-')) return;
+      if (key.startsWith('sakina-shell-')) return;
+      if (key.startsWith('sakina-')) void caches.delete(key);
     });
   });
 }

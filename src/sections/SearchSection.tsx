@@ -193,7 +193,6 @@ export function SearchSection({
       </form>
 
       <div className="example-row" aria-label="أمثلة للبحث">
-        <span>جرّب:</span>
         {EXAMPLES.map((example) => (
           <button
             key={example}
@@ -213,6 +212,7 @@ export function SearchSection({
             title={`إحصاء «${statTerm}»`}
           >
             <ChartIcon size={18} />
+            <span>بطاقة الكلمة</span>
           </button>
         )}
       </div>
@@ -269,7 +269,7 @@ export function SearchSection({
                   ) : (
                     <>ترد كلمات البحث <strong className="summary-count">«{trimmedQuery}»</strong></>
                   )}
-                  {' في القرآن الكريم '}
+                  {' '}
                   <strong className="summary-count">{occurrenceCountText(response.occurrences)}</strong>
                   {' في '}
                   <strong className="summary-count">{ayahCountText(response.total)}</strong>
@@ -281,7 +281,7 @@ export function SearchSection({
                 </>
               ) : (
                 <>
-                  {`ترد كلمات من الأنواع: ${typeNames} في القرآن الكريم `}
+                  {`ترد كلمات من الأنواع: ${typeNames} `}
                   <strong className="summary-count">{occurrenceCountText(response.occurrences)}</strong>
                   {' في '}
                   <strong className="summary-count">{ayahCountText(response.total)}</strong>
