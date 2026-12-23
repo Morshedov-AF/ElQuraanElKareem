@@ -1,8 +1,22 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { collectOfflineAssets } from './scripts/list-offline-assets.mjs';
+
+function offlinePrecachePlugin(): Plugin {
+  return {
+    name: 'offline-precache',
+    apply: 'build',
+    writeBundle(options) {
+      if (!options.dir) return;
+      writeFileSync(join(options.dir, 'offline-precache.json'), JSON.stringify(collectOfflineAssets()));
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), offlinePrecachePlugin()],
   build: {
     manifest: true,
     rollupOptions: {

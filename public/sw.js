@@ -1,7 +1,7 @@
 // Offline cache for the app shell, including the Quran corpus chunks.
 // Audio downloads use their own sakina-audio-* caches and are never touched here.
 const SHELL_CACHE_PREFIX = 'sakina-shell-';
-const SHELL_CACHE = SHELL_CACHE_PREFIX + 'v3';
+const SHELL_CACHE = SHELL_CACHE_PREFIX + 'v4';
 const AUDIO_CACHE_PREFIX = 'sakina-audio-';
 
 function isAudioCache(name) {
@@ -36,6 +36,36 @@ function collectManifestFiles(manifest, key, seen, out) {
   for (const dep of entry.dynamicImports || []) collectManifestFiles(manifest, dep, seen, out);
 }
 
+// Bundled data files (tafsir JSONZ, Mafatih book) written by the build.
+async function fetchOfflineAssets() {
+  try {
+    const response = await fetch('/offline-precache.json', { cache: 'no-store' });
+    if (!response.ok) return [];
+    const list = await response.json();
+    return Array.isArray(list)
+      ? list.filter((url) => typeof url === 'string' && url.startsWith('/'))
+      : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+// Adds URLs in parallel; one missing file must not stop the rest of the cache.
+async function cacheUrls(cache, urls) {
+  const queue = [...urls];
+  const worker = async () => {
+    while (queue.length) {
+      const url = queue.shift();
+      try {
+        await cache.add(new Request(url, { credentials: 'same-origin' }));
+      } catch (error) {
+        // Skip this file and keep caching the others.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, () => worker()));
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
@@ -53,7 +83,8 @@ self.addEventListener('install', (event) => {
     } catch (error) {
       // The manifest is optional; runtime caching still covers later visits.
     }
-    await cache.addAll([...urls].map((url) => new Request(url, { credentials: 'same-origin' })));
+    for (const url of await fetchOfflineAssets()) urls.add(url);
+    await cacheUrls(cache, urls);
   })());
   self.skipWaiting();
 });
