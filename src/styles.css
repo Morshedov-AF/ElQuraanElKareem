@@ -7470,12 +7470,28 @@ html[data-contrast="high"] .soft-btn {
 .ayah,
 .ayah-text,
 .tafsir-ayah-text,
+.tafsir-ayah-body,
 .hifz-text,
 .aod-text,
+.aod-ref,
 .result-text,
-.tafsir-ayah-body,
+.result-surah,
+.rank-name,
+.occ-chip,
 .quran-word__text,
-.bookmark-snippet {
+.bookmark-snippet,
+.ayah-info-tafsir,
+.mafatih-body,
+.mafatih-page-title,
+.mafatih-chapter-label,
+.mafatih-search-snippet,
+.mafatih-search-title,
+.mafatih-toc-page,
+.misc-section,
+.tafsir-section,
+.read-confirm-card,
+.fiqh-title,
+.tafsir-book-author {
   direction: rtl;
   text-align: right;
 }

@@ -136,9 +136,9 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
         {!loading && (
           <>
             <p><strong>الترجمة (English):</strong></p>
-            {translationError ? <p>{translationError}</p> : <p>{translation}</p>}
+            {translationError ? <p dir="rtl">{translationError}</p> : <p className="ayah-info-translation" dir="ltr">{translation}</p>}
             <p><strong>التفسير ({tafsirLabel}):</strong></p>
-            {tafsirError ? <p>{tafsirError}</p> : <p>{tafsir}</p>}
+            {tafsirError ? <p dir="rtl">{tafsirError}</p> : <p className="ayah-info-tafsir" dir="rtl">{tafsir}</p>}
           </>
         )}
         <div className="info-note-box">
