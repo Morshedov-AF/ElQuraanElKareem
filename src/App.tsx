@@ -884,13 +884,24 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
   );
 }
 
-// Hosts that the Android app treats as part of the app itself on deep links.
-const INTERNAL_HOSTS = new Set([
-  'localhost',
-  '127.0.0.1',
-  'quran-app-i1ypl5.freebuff.site',
-  'quran-app-i1ypl5-preview.freebuff.site',
-]);
+// Determines whether a hostname belongs to the app itself, so deep links route
+// inside the WebView instead of opening in the system browser. Checked
+// dynamically so the app works on any self-hosted domain, not just a fixed list.
+function isInternalHost(hostname: string): boolean {
+  if (hostname === 'localhost' || hostname === '127.0.0.1') return true;
+  if (hostname === window.location.hostname) return true;
+  const configured = import.meta.env.VITE_INTERNAL_HOSTS;
+  if (typeof configured === 'string' && configured.trim() !== '') {
+    return configured
+      .split(',')
+      .map((host) => host.trim())
+      .filter(Boolean)
+      .includes(hostname);
+  }
+  // When no hosts are explicitly configured (self-hosted builds), treat every
+  // host as internal so deep links route inside the app.
+  return true;
+}
 
 /** Root component: chooses the page from the URL and handles native app events. */
 export default function App() {
@@ -957,7 +968,7 @@ export default function App() {
     const handleUrl = (rawUrl: string) => {
       try {
         const url = new URL(rawUrl);
-        if (INTERNAL_HOSTS.has(url.hostname) || url.hostname === window.location.hostname) {
+        if (isInternalHost(url.hostname)) {
           navigate(normalizePath(url.pathname));
         } else {
           // External links stay outside the WebView.
