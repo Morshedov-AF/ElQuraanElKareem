@@ -521,10 +521,10 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
     >
       <header className="site-header">
         <div className="header-inner">
-          <button type="button" className="brand" onClick={() => switchMain('quran')} aria-label="ElQuraan LKareem — العودة إلى القرآن الكريم">
+          <button type="button" className="brand" onClick={() => switchMain('quran')} aria-label="ElQuraan ElKareem — العودة إلى القرآن الكريم">
             <LogoMark size={40} />
             <span className="brand-text">
-              <strong>ElQuraan LKareem</strong>
+              <strong>ElQuraan ElKareem</strong>
               <span>القرآن الكريم</span>
             </span>
           </button>

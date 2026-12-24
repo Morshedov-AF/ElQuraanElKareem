@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "ElQuraan LKareem — القرآن الكريم",
-  "short_name": "ElQuraan LKareem",
-  "description": "ElQuraan LKareem — تطبيق لقراءة القرآن الكريم بالرسم العثماني، والاستماع لتلاوة الشيخ مشاري راشد العفاسي، والبحث في الآيات، وإحصاء الكلمات.",
+  "name": "ElQuraan ElKareem — القرآن الكريم",
+  "short_name": "ElQuraan ElKareem",
+  "description": "ElQuraan ElKareem — تطبيق لقراءة القرآن الكريم بالرسم العثماني، والاستماع لتلاوة الشيخ مشاري راشد العفاسي، والبحث في الآيات، وإحصاء الكلمات.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.qurankareem.app',
-  appName: 'ElQuraan LKareem',
+  appName: 'ElQuraan ElKareem',
   webDir: 'dist'
 };
 

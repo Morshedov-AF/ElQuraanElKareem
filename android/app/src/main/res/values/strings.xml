@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">ElQuraan LKareem</string>
-    <string name="title_activity_main">ElQuraan LKareem</string>
+    <string name="app_name">ElQuraan ElKareem</string>
+    <string name="title_activity_main">ElQuraan ElKareem</string>
     <string name="package_name">com.qurankareem.app</string>
     <string name="custom_url_scheme">com.qurankareem.app</string>
 </resources>
