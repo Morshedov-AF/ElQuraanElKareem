@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchEdition, TAFSIR_EDITIONS, TRANSLATION_EDITIONS } from '../lib/tafsirFetch';
 import {
   ayahKey,
@@ -22,11 +22,12 @@ const SHIA_EDITIONS = TAFSIR_EDITIONS.filter((item) => item.group === 'shia');
 export function AyahInfoModal({ surah, ayah, onClose }: Props) {
   const [translation, setTranslation] = useState<string>('');
   const [tafsir, setTafsir] = useState<string>('');
-  const [loading, setLoading] = useState(true);
+  const [translationLoading, setTranslationLoading] = useState(true);
+  const [tafsirLoading, setTafsirLoading] = useState(true);
   const [translationError, setTranslationError] = useState<string | null>(null);
   const [tafsirError, setTafsirError] = useState<string | null>(null);
-  const timedOutRef = useRef(false);
-  const [retryCount, setRetryCount] = useState(0);
+  const [translationRetry, setTranslationRetry] = useState(0);
+  const [tafsirRetry, setTafsirRetry] = useState(0);
   const [edition, setEdition] = useState<string>(loadTafsirEdition);
   const [translationEdition, setTranslationEdition] = useState<string>(() => localStorage.getItem('tafsir-translation-edition') || 'en.sahih');
   const [note, setNote] = useState<string>(() => loadNotes()[ayahKey(surah, ayah)] ?? '');
@@ -35,52 +36,83 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
     loadHifz().some((item) => item.surah === surah && item.ayah === ayah),
   );
 
+  // Fetch the translation on its own, so a retry only re-runs this part.
   useEffect(() => {
     const controller = new AbortController();
-    timedOutRef.current = false;
     const timeout = window.setTimeout(() => {
-      timedOutRef.current = true;
       controller.abort();
     }, 15000);
 
-    setLoading(true);
+    setTranslationLoading(true);
     setTranslationError(null);
-    setTafsirError(null);
-    setTranslation('');
-    setTafsir('');
 
-    let cancelled = false;
-    Promise.all([
-      fetchEdition(surah, ayah, translationEdition, controller.signal),
-      fetchEdition(surah, ayah, edition, controller.signal),
-    ]).then(([t, tf]) => {
-      if (cancelled) return;
-      if (controller.signal.aborted && timedOutRef.current) {
-        setTranslationError('انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.');
-        setTafsirError('انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.');
-        setLoading(false);
-        return;
-      }
-      if (controller.signal.aborted) return;
-      if (t.ok && t.text) setTranslation(t.text);
-      else setTranslationError(t.error === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : (t.error || 'لا توجد بيانات متاحة.'));
-      if (tf.ok && tf.text) setTafsir(tf.text);
-      else setTafsirError(tf.error === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : (tf.error || 'لا توجد بيانات متاحة.'));
-      setLoading(false);
-    }).catch(() => {
-      if (cancelled) return;
-      setTranslationError('تعذّر جلب البيانات.');
-      setTafsirError('تعذّر جلب البيانات.');
-      setLoading(false);
-    });
+    fetchEdition(surah, ayah, translationEdition, controller.signal)
+      .then((t) => {
+        if (controller.signal.aborted) return;
+        if (t.ok && t.text) {
+          setTranslation(t.text);
+          setTranslationError(null);
+        } else {
+          setTranslationError(
+            t.error === 'TIMEOUT'
+              ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.'
+              : t.error || 'لا توجد بيانات متاحة.',
+          );
+        }
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setTranslationError('تعذّر جلب البيانات.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTranslationLoading(false);
+      });
 
     return () => {
-      cancelled = true;
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [surah, ayah, edition, translationEdition, retryCount]);
+  }, [surah, ayah, translationEdition, translationRetry]);
 
+  // Fetch the tafsir on its own, so a retry only re-runs this part.
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+    }, 15000);
+
+    setTafsirLoading(true);
+    setTafsirError(null);
+
+    fetchEdition(surah, ayah, edition, controller.signal)
+      .then((tf) => {
+        if (controller.signal.aborted) return;
+        if (tf.ok && tf.text) {
+          setTafsir(tf.text);
+          setTafsirError(null);
+        } else {
+          setTafsirError(
+            tf.error === 'TIMEOUT'
+              ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.'
+              : tf.error || 'لا توجد بيانات متاحة.',
+          );
+        }
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setTafsirError('تعذّر جلب البيانات.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTafsirLoading(false);
+      });
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [surah, ayah, edition, tafsirRetry]);
+
+  // Reset note/hifz state when the ayah changes.
   useEffect(() => {
     setNote(loadNotes()[ayahKey(surah, ayah)] ?? '');
     setNoteSaved(false);
@@ -96,7 +128,11 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
 
   const changeTranslation = (id: string) => {
     setTranslationEdition(id);
-    try { localStorage.setItem('tafsir-translation-edition', id); } catch { /* ignore */ }
+    try {
+      localStorage.setItem('tafsir-translation-edition', id);
+    } catch {
+      /* ignore */
+    }
   };
 
   const saveNote = () => {
@@ -117,6 +153,14 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
     saveHifz(next);
     setInHifz(!exists);
   };
+
+  // Retry only the parts that failed; keep any already loaded text.
+  const retryFailed = () => {
+    if (translationError) setTranslationRetry((c) => c + 1);
+    if (tafsirError) setTafsirRetry((c) => c + 1);
+  };
+
+  const loading = translationLoading || tafsirLoading;
 
   return (
     <div className="read-confirm-overlay" onClick={onClose}>
@@ -156,7 +200,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
             {tafsirError ? <p dir="rtl">{tafsirError}</p> : <p className="ayah-info-tafsir" dir="rtl">{tafsir}</p>}
             {(translationError || tafsirError) && (
               <div className="read-confirm-actions read-confirm-actions-left" style={{ marginTop: 8 }}>
-                <button type="button" className="mode-btn" onClick={() => setRetryCount((c) => c + 1)}>إعادة المحاولة</button>
+                <button type="button" className="mode-btn" onClick={retryFailed}>إعادة المحاولة</button>
               </div>
             )}
           </>

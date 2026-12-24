@@ -897,9 +897,21 @@ export default function App() {
   const { path, navigate } = useAppRouter();
   const settings = usePrayerSettings();
 
-  // Clear old saved books when the GitHub books repo version changes.
+  // Refresh saved books when the GitHub books repo version changes.
   useEffect(() => {
     void checkBooksVersion();
+    const onOnline = () => {
+      void checkBooksVersion();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void checkBooksVersion();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   // Reschedule prayer reminders after any settings change.

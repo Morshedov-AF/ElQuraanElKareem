@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { IMAMS, IMAMS_INTRO, PROPHET_BIO } from '../data/misc';
 import { TAJWEED_DETAIL, TAJWEED_REVIEW } from '../data/tajweed';
-import { TAJWEED_RIWAYAH_TO_QARI, TAJWEED_QARI_SECTIONS } from '../data/tajweedRiwayahs';
 import type { TajweedBlock, TajweedItem } from '../data/tajweed';
+import riwayatData from '../data/riwayat_20.json';
+import qurraData from '../data/qurra_and_narrators_20.json';
 import { FIQH } from '../data/fiqh';
 import { FIQH_REFERENCES, FIQH_SECTION_TITLES } from '../data/fiqhReferences';
 import { formatNumber } from '../lib/arabic';
@@ -250,9 +251,39 @@ function ProphetPanel() {
 /* ---------- أحكام التجويد: stacked accordion ---------- */
 
 function TajweedPanel() {
-  const [riwayah, setRiwayah] = useState<string>('حفص');
-  const selectedSection = TAJWEED_QARI_SECTIONS[TAJWEED_RIWAYAH_TO_QARI[riwayah]] ?? '';
-  const [openId, setOpenId] = useState<string | null>('0');
+  const riwayat = riwayatData.riwayat as {
+    riwayah_id: number;
+    riwayah_name: string;
+    narrator: string;
+    reciter: string;
+    reciter_id: number;
+    category: string;
+  }[];
+  const qurra = qurraData.qurra as {
+    reciter_id: number;
+    reciter_name: string;
+    reciter_full_name: string;
+    reciter_country: string;
+    reciter_death_ah: number;
+    category: string;
+    narrators: {
+      riwayah_id: number;
+      riwayah_title: string;
+      narrator_name: string;
+      narrator_full_name: string;
+      narrator_country: string;
+      narrator_death_ah: number;
+    }[];
+  }[];
+
+  const [riwayahId, setRiwayahId] = useState<number>(riwayat[0]?.riwayah_id ?? 1);
+  const selectedRiwayah = riwayat.find((item) => item.riwayah_id === riwayahId) ?? riwayat[0];
+  const selectedQari = qurra.find((item) => item.reciter_id === selectedRiwayah?.reciter_id);
+  const selectedNarrator = selectedQari?.narrators.find(
+    (item) => item.riwayah_id === selectedRiwayah?.riwayah_id,
+  );
+
+  const [openId, setOpenId] = useState<string | null>('review');
   const toggle = useCallback((id: string) => {
     setOpenId((current) => (current === id ? null : id));
   }, []);
@@ -267,21 +298,47 @@ function TajweedPanel() {
         <select
           id="tajweed-riwayah-select"
           className="surah-select"
-          value={riwayah}
-          onChange={(event) => setRiwayah(event.target.value)}
+          value={riwayahId}
+          onChange={(event) => setRiwayahId(Number(event.target.value))}
         >
-          {Object.keys(TAJWEED_RIWAYAH_TO_QARI).map((name) => (
-            <option key={name} value={name}>
-              {name}
+          {riwayat.map((item) => (
+            <option key={item.riwayah_id} value={item.riwayah_id}>
+              {item.riwayah_name}
             </option>
           ))}
         </select>
-        <div className="tajweed-section">
-          {selectedSection.split('\n').map((line, index) =>
-            line.trim() ? <p key={index} className="tajweed-paragraph">{line}</p> : null,
-          )}
-        </div>
       </div>
+
+      <div className="fiqh-reference">
+        <h3 className="fiqh-block-title" id="tajweed-qari-title">
+          القارئ
+        </h3>
+        <section className="fiqh-bio" aria-labelledby="tajweed-qari-title">
+          <p className="fiqh-bio-text">
+            <strong>{selectedQari?.reciter_name}</strong>
+            {selectedQari?.reciter_full_name ? ` — ${selectedQari.reciter_full_name}` : ''}
+          </p>
+          <p className="fiqh-bio-text">
+            البلد: {selectedQari?.reciter_country} — الوفاة: {selectedQari?.reciter_death_ah} هـ
+          </p>
+          <p className="fiqh-bio-text">الفئة: {selectedQari?.category}</p>
+        </section>
+
+        <h3 className="fiqh-block-title" id="tajweed-narrator-title">
+          الراوي
+        </h3>
+        <section className="fiqh-bio" aria-labelledby="tajweed-narrator-title">
+          <p className="fiqh-bio-text">
+            <strong>{selectedNarrator?.narrator_name}</strong>
+            {selectedNarrator?.narrator_full_name ? ` — ${selectedNarrator.narrator_full_name}` : ''}
+          </p>
+          <p className="fiqh-bio-text">
+            البلد: {selectedNarrator?.narrator_country} — الوفاة: {selectedNarrator?.narrator_death_ah} هـ
+          </p>
+          <p className="fiqh-bio-text">الرواية: {selectedRiwayah?.riwayah_name}</p>
+        </section>
+      </div>
+
       <div className="fold-stack">
         <Fold
           sticky

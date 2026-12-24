@@ -16,6 +16,7 @@ const BOOK_BASES = [BOOKS_REMOTE_BASE, BOOKS_REMOTE_FALLBACK];
 const WEB_CACHE = 'sakina-books-v1';
 const NATIVE_DIR = 'books';
 const VERSION_STORAGE_KEY = 'sakina:books:version';
+const REFRESHED_STORAGE_KEY = 'sakina:books:refreshed';
 
 type BookCacheReset = () => void;
 const cacheResets = new Set<BookCacheReset>();
@@ -224,6 +225,24 @@ export async function loadBookFile(relPath: string, signal?: AbortSignal): Promi
   if (inFlight) return inFlight;
 
   const task = (async () => {
+    // Refresh a saved copy at most once per new GitHub version. Keep the old
+    // copy working when the network is unavailable.
+    if (fileNeedsRefresh(relPath)) {
+      try {
+        const downloaded = await fetchFromNetwork(relPath, signal);
+        await saveFile(relPath, downloaded);
+        markFileRefreshed(relPath);
+        memory.set(relPath, downloaded);
+        return downloaded;
+      } catch (error) {
+        const saved = await readSaved(relPath);
+        if (saved) {
+          memory.set(relPath, saved);
+          return saved;
+        }
+        throw error;
+      }
+    }
     const saved = await readSaved(relPath);
     if (saved) {
       memory.set(relPath, saved);
@@ -231,6 +250,7 @@ export async function loadBookFile(relPath: string, signal?: AbortSignal): Promi
     }
     const downloaded = await fetchFromNetwork(relPath, signal);
     await saveFile(relPath, downloaded);
+    markFileRefreshed(relPath);
     memory.set(relPath, downloaded);
     return downloaded;
   })();
@@ -330,6 +350,38 @@ function saveVersion(version: string): void {
   }
 }
 
+function readRefreshedSet(): Set<string> {
+  try {
+    if (typeof localStorage === 'undefined') return new Set();
+    const raw = localStorage.getItem(REFRESHED_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((v): v is string => typeof v === 'string'));
+  } catch {
+    return new Set();
+  }
+}
+
+function writeRefreshedSet(set: Set<string>): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(REFRESHED_STORAGE_KEY, JSON.stringify([...set]));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function fileNeedsRefresh(relPath: string): boolean {
+  return !readRefreshedSet().has(relPath);
+}
+
+function markFileRefreshed(relPath: string): void {
+  const set = readRefreshedSet();
+  set.add(relPath);
+  writeRefreshedSet(set);
+}
+
 function parseVersion(data: unknown): string | null {
   if (typeof data === 'string' && data.trim() !== '') return data.trim();
   if (data && typeof data === 'object') {
@@ -367,9 +419,26 @@ export async function checkBooksVersion(signal?: AbortSignal): Promise<boolean> 
   }
   if (!remote) return false;
   const saved = readSavedVersion();
-  if (saved === remote) return false;
-  await clearSavedBooks();
+  if (saved === remote) {
+    return false;
+  }
+  // Keep old saved copies for offline use; reset the refreshed set so each
+  // saved file refreshes once on the next connection.
+  memory.clear();
+  pending.clear();
+  for (const reset of cacheResets) {
+    try {
+      reset();
+    } catch {
+      // Ignore a reset failure.
+    }
+  }
   saveVersion(remote);
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(REFRESHED_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
   return true;
 }
 
@@ -380,7 +449,10 @@ export async function checkBooksVersion(signal?: AbortSignal): Promise<boolean> 
 export async function refreshSavedBooks(): Promise<void> {
   await clearSavedBooks();
   try {
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(VERSION_STORAGE_KEY);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(VERSION_STORAGE_KEY);
+      localStorage.removeItem(REFRESHED_STORAGE_KEY);
+    }
   } catch {
     // Ignore storage failures.
   }

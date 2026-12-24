@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { formatNumber } from '../lib/arabic';
+import { describeBookError } from '../lib/remoteBooks';
 import {
   buildMafatihIndex,
   fetchMafatihBook,
@@ -69,8 +70,8 @@ export function MafatihBook({
       })
       .catch((err) => {
         if ((err as { name?: string })?.name === 'AbortError') return;
-        const message = (err as { message?: string })?.message;
-        setError(message || 'تعذّر تحميل الكتاب. تحقق من الاتصال وأعد المحاولة.');
+        const message = describeBookError(err);
+        setError(message === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : message);
       });
     return () => controller.abort();
   }, [active, book, source, attempt]);

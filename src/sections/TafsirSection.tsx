@@ -40,12 +40,13 @@ const TAFSIR_BOOKS: Record<'mizan' | 'muyassar' | 'jalalayn', TafsirBookDef> = {
 };
 
 /** Loads one local surah file and shows the ayah text with its tafsir. */
-function TafsirSurahBody({ edition, surah }: { edition: string; surah: number }) {
+function TafsirSurahBody({ edition, surah, active = true }: { edition: string; surah: number; active?: boolean }) {
   const [data, setData] = useState<TafsirSurah | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     setData(null);
     setError(null);
@@ -61,7 +62,9 @@ function TafsirSurahBody({ edition, surah }: { edition: string; surah: number })
         setError(message === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : message);
       });
     return () => controller.abort();
-  }, [edition, surah, attempt]);
+  }, [edition, surah, attempt, active]);
+
+  if (!active) return null;
 
   if (error) {
     return (
@@ -134,7 +137,7 @@ const tafsirTextCache = new Map<string, { surah: number; text: string; normalize
 
 registerBookCacheReset(() => tafsirTextCache.clear());
 
-function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
+function TafsirBookPanel({ edition, title, author, active = true }: TafsirBookDef & { active?: boolean }) {
   const [openId, setOpenId] = useState<string | null>('1');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{ surah: number; snippet: string }[]>([]);
@@ -337,7 +340,7 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
               onToggle={() => toggle(key)}
             >
               <div id={`tafsir-surah-${edition}-${key}`}>
-                {openId === key && <TafsirSurahBody edition={edition} surah={surah.number} />}
+                {openId === key && <TafsirSurahBody edition={edition} surah={surah.number} active={active} />}
               </div>
             </Fold>
           );
@@ -488,7 +491,7 @@ export function TafsirSection({
             aria-labelledby={`tafsir-tab-${book}`}
           >
             <article className="card misc-card fiqh-card" aria-labelledby={`misc-tafsir-${def.edition}-title`}>
-              <TafsirBookPanel {...def} />
+              <TafsirBookPanel {...def} active={active} />
             </article>
           </section>
         );

@@ -9,12 +9,14 @@ const RAW_PREFIX =
   'https://raw.githubusercontent.com/Morshedov-AF/ElQuraanElKareem/main/books/';
 const JSDELIVR_PREFIX =
   'https://cdn.jsdelivr.net/gh/Morshedov-AF/ElQuraanElKareem@main/books/';
-const VERSION_URL =
-  'https://raw.githubusercontent.com/Morshedov-AF/ElQuraanElKareem/main/books/version.json';
 const MIZAN_SURAH_1_URL =
   'https://raw.githubusercontent.com/Morshedov-AF/ElQuraanElKareem/main/books/tafsir/mizan/1.jsonz';
+const MAFATIH_BOOK_URL =
+  'https://raw.githubusercontent.com/Morshedov-AF/ElQuraanElKareem/main/books/mafatih/book.json';
+const NAHJ_BOOK_URL =
+  'https://raw.githubusercontent.com/Morshedov-AF/ElQuraanElKareem/main/books/nahj/book.json';
 
-test('fake books server: surah download, offline saved copy, and offline error', async ({
+test('fake books server: first-use download, save, and offline reopen for Tafsir, Mafatih, and Nahj', async ({
   page,
   context,
 }) => {
@@ -57,8 +59,6 @@ test('fake books server: surah download, offline saved copy, and offline error',
     }
   });
 
-  // Redirect GitHub requests to the fake local server. When the test is
-  // offline, fail them so the app must use its saved copy.
   const handleRoute = async (route: import('@playwright/test').Route) => {
     if (!online) {
       await route.abort('internetdisconnected');
@@ -104,12 +104,10 @@ test('fake books server: surah download, offline saved copy, and offline error',
     );
     await page.waitForTimeout(2000);
 
-    // 2. Open tafsir (Mizan) surah 1. It downloads from the fake server.
+    // 2. Tafsir (Mizan) surah 1 downloads on first use.
     await page.locator('button.nav-link:has-text("تفاسير")').click();
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('.tafsir-ayah-body').first()).toBeVisible({ timeout: 60000 });
-
-    // The fake server served the surah file, and the copy is in Cache Storage.
     expect(serverHits).toContain('/books/tafsir/mizan/1.jsonz');
     await expect
       .poll(async () =>
@@ -120,7 +118,35 @@ test('fake books server: surah download, offline saved copy, and offline error',
       )
       .toBe(true);
 
-    // 3. Go offline, reload, and open tafsir again. The saved copy must load.
+    // 3. Mafatih downloads on first use.
+    await page.locator('button.nav-link:has-text("متفرقات")').click();
+    await page.waitForLoadState('domcontentloaded');
+    await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+    await expect(page.locator('.mafatih-book-title').first()).toBeVisible({ timeout: 60000 });
+    expect(serverHits).toContain('/books/mafatih/book.json');
+    await expect
+      .poll(async () =>
+        page.evaluate(async (url) => {
+          const cache = await caches.open('sakina-books-v1');
+          return Boolean(await cache.match(url));
+        }, MAFATIH_BOOK_URL),
+      )
+      .toBe(true);
+
+    // 4. Nahj downloads on first use.
+    await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
+    await expect(page.locator('.mafatih-book-title').first()).toBeVisible({ timeout: 60000 });
+    expect(serverHits).toContain('/books/nahj/book.json');
+    await expect
+      .poll(async () =>
+        page.evaluate(async (url) => {
+          const cache = await caches.open('sakina-books-v1');
+          return Boolean(await cache.match(url));
+        }, NAHJ_BOOK_URL),
+      )
+      .toBe(true);
+
+    // 5. Go offline, reload, and reopen each book from its saved copy.
     online = false;
     await context.setOffline(true);
     const serverHitsBeforeOffline = serverHits.length;
@@ -128,21 +154,100 @@ test('fake books server: surah download, offline saved copy, and offline error',
 
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
+
+    // Tafsir
     await page.locator('button.nav-link:has-text("تفاسير")').click();
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('.tafsir-ayah-body').first()).toBeVisible({ timeout: 60000 });
 
-    // No new server hit and no network request for the saved surah.
-    expect(serverHits.length).toBe(serverHitsBeforeOffline);
-    expect(bookRequests.slice(requestsBeforeOffline)).not.toContain(MIZAN_SURAH_1_URL);
+    // Mafatih
+    await page.locator('button.nav-link:has-text("متفرقات")').click();
+    await page.waitForLoadState('domcontentloaded');
+    await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+    await expect(page.locator('.mafatih-book-title').first()).toBeVisible({ timeout: 60000 });
 
-    // 4. Switch to an unsaved book (Muyassar) while offline. It must show the
-    //    offline message because no saved copy exists.
+    // Nahj
+    await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
+    await expect(page.locator('.mafatih-book-title').first()).toBeVisible({ timeout: 60000 });
+
+    // No new server hits and no network requests for saved books.
+    expect(serverHits.length).toBe(serverHitsBeforeOffline);
+    const offlineRequests = bookRequests.slice(requestsBeforeOffline);
+    expect(offlineRequests).not.toContain(MIZAN_SURAH_1_URL);
+    expect(offlineRequests).not.toContain(MAFATIH_BOOK_URL);
+    expect(offlineRequests).not.toContain(NAHJ_BOOK_URL);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+// Offline from the start: no saved copies, so each book shows the offline error.
+test('fake books server: offline error when no copy is saved', async ({ page, context }) => {
+  const server = http.createServer(async (_req, res) => {
+    res.writeHead(404, { 'access-control-allow-origin': '*' });
+    res.end('not found');
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+
+  let online = false;
+  const handleRoute = async (route: import('@playwright/test').Route) => {
+    if (!online) {
+      await route.abort('internetdisconnected');
+      return;
+    }
+    const url = route.request().url();
+    const prefix = url.startsWith(RAW_PREFIX) ? RAW_PREFIX : JSDELIVR_PREFIX;
+    const rel = url.slice(prefix.length);
+    const response = await fetch(`http://127.0.0.1:${port}/books/${rel}`);
+    const body = Buffer.from(await response.arrayBuffer());
+    await route.fulfill({
+      status: response.status,
+      contentType: response.headers.get('content-type') || 'application/octet-stream',
+      headers: { 'access-control-allow-origin': '*' },
+      body,
+    });
+  };
+  await context.route(`${RAW_PREFIX}**`, handleRoute);
+  await context.route(`${JSDELIVR_PREFIX}**`, handleRoute);
+  await context.setOffline(true);
+
+  try {
+    await page.addInitScript(() => {
+      const now = new Date();
+      const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+      try {
+        window.localStorage.setItem('sakina:ayah-of-day', key);
+      } catch {
+        // Ignore storage failures.
+      }
+    });
+
+    await page.goto('/');
+    await page.waitForLoadState('domcontentloaded');
+
+    // Tafsir (Muyassar) shows the offline message.
+    await page.locator('button.nav-link:has-text("تفاسير")').click();
+    await page.waitForLoadState('domcontentloaded');
     await page.locator('#tafsir-tab-muyassar').click();
     await expect(
       page.getByText('هذا الكتاب يحتاج إلى اتصال بالإنترنت للتنزيل أول مرة.').first(),
     ).toBeVisible({ timeout: 60000 });
-    expect(serverHits.length).toBe(serverHitsBeforeOffline);
+
+    // Mafatih shows the offline message.
+    await page.locator('button.nav-link:has-text("متفرقات")').click();
+    await page.waitForLoadState('domcontentloaded');
+    await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+    await expect(
+      page.getByText('هذا الكتاب يحتاج إلى اتصال بالإنترنت للتنزيل أول مرة.').first(),
+    ).toBeVisible({ timeout: 60000 });
+
+    // Nahj shows the offline message.
+    await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
+    await expect(
+      page.getByText('هذا الكتاب يحتاج إلى اتصال بالإنترنت للتنزيل أول مرة.').first(),
+    ).toBeVisible({ timeout: 60000 });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
