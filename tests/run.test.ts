@@ -39,7 +39,7 @@ test('validateImport: invalid lastRead ignored', () => {
   assert.equal(r.lastRead, null);
 });
 
-test('fetchEdition: English translation comes from local file', async () => {
+test('fetchEdition: English translation returns ayah text from the books repo', async () => {
   const orig = globalThis.fetch;
   let calledUrl = '';
   const gz = gzipSync(Buffer.from(JSON.stringify({ blocks: ['The Opening'], ayahs: { '1': 0 } })));
@@ -51,7 +51,7 @@ test('fetchEdition: English translation comes from local file', async () => {
     const r = await fetchEdition(10, 1, 'en.sahih', new AbortController().signal);
     assert.equal(r.ok, true);
     assert.equal(r.text, 'The Opening');
-    assert.match(calledUrl, /\/tafsir\/en-sahih\/10\.jsonz$/);
+    assert.match(calledUrl, /\/books\/tafsir\/en-sahih\/10\.jsonz$/);
   } finally { globalThis.fetch = orig; }
 });
 test('fetchEdition: remote success', async () => {
@@ -94,11 +94,11 @@ test('fetchEdition: timeout', async () => {
     assert.equal(r.error, 'TIMEOUT');
   } finally { globalThis.fetch = orig; }
 });
-test('TAFSIR_EDITIONS: lists the 8 bundled books only', () => {
+test('TAFSIR_EDITIONS: lists the 8 Arabic books only', () => {
   assert.equal(TAFSIR_EDITIONS.length, 8);
   assert.equal(TAFSIR_EDITIONS.filter((item) => item.group === 'general').length, 3);
   assert.equal(TAFSIR_EDITIONS.filter((item) => item.group === 'shia').length, 5);
-  assert.equal(TAFSIR_EDITIONS.every((item) => item.source === 'local' && Boolean(item.folder)), true);
+  assert.equal(TAFSIR_EDITIONS.every((item) => item.source === 'remote' && Boolean(item.folder)), true);
   for (const id of ['shia.mizan', 'shia.majma', 'shia.tibyan', 'shia.burhan', 'shia.safi', 'ar.jalalayn', 'ar.muyassar', 'ar.qurtubi']) {
     assert.equal(TAFSIR_EDITION_IDS.includes(id), true);
   }
@@ -107,10 +107,17 @@ test('TAFSIR_EDITIONS: lists the 8 bundled books only', () => {
   }
 });
 
-test('local tafsir data: every bundled book and the translation has 114 surah files', () => {
-  const folders = [...TAFSIR_EDITIONS.map((edition) => edition.folder), 'en-sahih'];
-  for (const folder of folders) {
-    const dir = `public/tafsir/${folder}`;
+test('tafsir data: every Arabic book and translation is staged for GitHub and out of public', () => {
+  for (const folder of TAFSIR_EDITIONS.map((edition) => edition.folder)) {
+    const dir = `books-repo/books/tafsir/${folder}`;
+    const files = readdirSync(dir).filter((name) => /^\d+\.jsonz$/.test(name));
+    assert.equal(files.length, 114, `${folder} surah files`);
+    const first = JSON.parse(gunzipSync(readFileSync(`${dir}/1.jsonz`)).toString('utf8'));
+    assert.equal(Array.isArray(first.blocks), true);
+    assert.equal(typeof first.blocks[first.ayahs['1']], 'string');
+  }
+  for (const folder of ['en-sahih', 'en-pickthall', 'en-yusufali']) {
+    const dir = `books-repo/books/tafsir/${folder}`;
     const files = readdirSync(dir).filter((name) => /^\d+\.jsonz$/.test(name));
     assert.equal(files.length, 114, `${folder} surah files`);
     const first = JSON.parse(gunzipSync(readFileSync(`${dir}/1.jsonz`)).toString('utf8'));
@@ -119,7 +126,7 @@ test('local tafsir data: every bundled book and the translation has 114 surah fi
   }
 });
 
-test('fetchEdition: local book returns ayah text from local file', async () => {
+test('fetchEdition: Arabic book returns ayah text from the books repo', async () => {
   const orig = globalThis.fetch;
   let calledUrl = '';
   const gz = gzipSync(Buffer.from(JSON.stringify({ blocks: ['نص التفسير'], ayahs: { '1': 0 } })));
@@ -135,7 +142,7 @@ test('fetchEdition: local book returns ayah text from local file', async () => {
   } finally { globalThis.fetch = orig; }
 });
 
-test('fetchEdition: local book missing ayah gives no data', async () => {
+test('fetchEdition: Arabic book missing ayah gives no data', async () => {
   const orig = globalThis.fetch;
   const gz = gzipSync(Buffer.from(JSON.stringify({ blocks: ['x'], ayahs: { '1': 0 } })));
   globalThis.fetch = async () => ({ ok: true, status: 200, arrayBuffer: async () => gz });
@@ -146,7 +153,7 @@ test('fetchEdition: local book missing ayah gives no data', async () => {
   } finally { globalThis.fetch = orig; }
 });
 
-test('fetchEdition: local book HTTP error', async () => {
+test('fetchEdition: Arabic book HTTP error', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
   try {

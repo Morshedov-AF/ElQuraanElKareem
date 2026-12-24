@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { buildFrequentWords, corpus, countCorpusTotals, quran, searchWordInfo } from '../lib/corpus';
-import { formatDecimal, formatNumber, toArabicDigits } from '../lib/arabic';
+import { formatNumber, toArabicDigits } from '../lib/arabic';
 import type { SearchOptions } from '../lib/arabic';
-import { ChartIcon, DownloadIcon } from '../components/Icons';
+import { ChartIcon, CloseIcon, DownloadIcon } from '../components/Icons';
 import { exportWordCardPdf } from '../lib/islamicPdf';
 import { useToast } from '../hooks/useToast';
 
@@ -28,6 +28,7 @@ export function StatsSection({
   searchOptions,
   selectedWord,
   onSelectWord,
+  onClearWord,
   onOpenAyah,
 }: StatsSectionProps) {
   const options = searchOptions ?? { matchMode: 'exact' as const, wordTypes: [], exclude: [] };
@@ -119,6 +120,15 @@ export function StatsSection({
           {info ? (
             <>
               <div className="details-head">
+                <button
+                  type="button"
+                  className="details-close"
+                  onClick={onClearWord}
+                  aria-label="إغلاق بطاقة الكلمة"
+                  title="إغلاق"
+                >
+                  <CloseIcon size={16} />
+                </button>
                 <div>
                   <h2 className="details-word">بطاقة «{info.word}»</h2>
                 </div>
@@ -139,7 +149,7 @@ export function StatsSection({
                 <div className="details-section details-forms">
                   <div className="details-section-head">
                     <h3>أشكال الكلمة المحتسبة</h3>
-                    <span>{formatNumber(info.count)} مرة - {formatDecimal(percent, 2)}٪</span>
+                    <span>{formatNumber(info.count)} مرة - {percent.toFixed(2)}%</span>
                   </div>
                   <ul className="form-chips">
                     {info.forms.map((form) => (
@@ -158,7 +168,7 @@ export function StatsSection({
               <div className="details-section">
                 <div className="details-section-head">
                   <h3>أكثر السور ظهورًا</h3>
-                  <span>{topSurahs.map((s) => s.surahNumber).join('، ')}</span>
+                  <span>{formatNumber(info.surahs.length)} سورة</span>
                 </div>
                 <ul className="surah-rank">
                   {topSurahs.map((surah) => (

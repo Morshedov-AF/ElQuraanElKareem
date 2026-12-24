@@ -22,6 +22,7 @@ import { ChevronDownIcon, MoonIcon, SunIcon } from '../components/Icons';
 import { useLang } from '../lib/i18n';
 import { isCloudConfigured } from '../lib/supabase';
 import { cloudSignIn, cloudSignUp, cloudSignOut, cloudUser, cloudPush, cloudPull, cloudResendConfirmation, CloudSyncConflictError, type CloudUser } from '../lib/cloudSync';
+import { refreshSavedBooks } from '../lib/remoteBooks';
 
 interface SettingsSectionProps {
   active: boolean;
@@ -172,6 +173,8 @@ export function SettingsSection({
   const [cloudStatus, setCloudStatus] = useState<string>('');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudNeedsConfirm, setCloudNeedsConfirm] = useState(false);
+  const [booksBusy, setBooksBusy] = useState(false);
+  const [booksStatus, setBooksStatus] = useState('');
   useEffect(() => {
     if (!isCloudConfigured()) return;
     void cloudUser().then(setCloudUserState).catch(() => setCloudUserState(null));
@@ -383,6 +386,19 @@ export function SettingsSection({
       }
     } finally {
       setCloudBusy(false);
+    }
+  };
+
+  const handleRefreshBooks = async () => {
+    setBooksBusy(true);
+    setBooksStatus('');
+    try {
+      await refreshSavedBooks();
+      setBooksStatus('تم حذف النسخ المحفوظة. سيتم تنزيل النسخ الجديدة عند فتح الكتاب.');
+      window.setTimeout(() => window.location.reload(), 600);
+    } catch {
+      setBooksStatus('تعذّر تحديث الكتب المحملة.');
+      setBooksBusy(false);
     }
   };
 
@@ -909,6 +925,23 @@ export function SettingsSection({
                 </div>
               </div>
             </div>
+          </section>
+
+          <section className="settings-card card" aria-labelledby="settings-books-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-books-title">الكتب المحملة</h2>
+                <p className="app-instruction">
+                  يزيل النسخ المحفوظة من التفاسير ومفاتيح الجنان ونهج البلاغة. ينزّل التطبيق النسخ الجديدة من GitHub عند فتح الكتاب.
+                </p>
+              </div>
+            </header>
+            <div className="data-backup-row">
+              <button type="button" className="mode-btn" onClick={handleRefreshBooks} disabled={booksBusy}>
+                {booksBusy ? 'جارٍ التحديث…' : 'تحديث الكتب المحملة'}
+              </button>
+            </div>
+            {booksStatus && <p className="mafatih-search-hint app-instruction">{booksStatus}</p>}
           </section>
 
           <AudioDownloads

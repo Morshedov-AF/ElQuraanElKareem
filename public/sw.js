@@ -1,7 +1,10 @@
 // Offline cache for the app shell, including the Quran corpus chunks.
 // Audio downloads use their own sakina-audio-* caches and are never touched here.
+// Tafsir, translation, Mafatih and Nahj books are not precached: the app
+// downloads them from the GitHub books repo on first use into the
+// sakina-books-* caches.
 const SHELL_CACHE_PREFIX = 'sakina-shell-';
-const SHELL_CACHE = SHELL_CACHE_PREFIX + 'v5';
+const SHELL_CACHE = SHELL_CACHE_PREFIX + 'v7';
 const AUDIO_CACHE_PREFIX = 'sakina-audio-';
 
 function isAudioCache(name) {
@@ -36,7 +39,7 @@ function collectManifestFiles(manifest, key, seen, out) {
   for (const dep of entry.dynamicImports || []) collectManifestFiles(manifest, dep, seen, out);
 }
 
-// Bundled data files (tafsir JSONZ, Mafatih and Nahj books) written by the build.
+// Small bundled data files written by the build (none at present; all books are remote).
 async function fetchOfflineAssets() {
   try {
     const response = await fetch('/offline-precache.json', { cache: 'no-store' });
@@ -122,7 +125,7 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       } catch (error) {
         const cache = await caches.open(SHELL_CACHE);
-        const cached = await cache.match(request);
+        const cached = await cache.match(request, { ignoreVary: true });
         return cached || Response.error();
       }
     })());
@@ -132,7 +135,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
-      const cached = await cache.match('/index.html');
+      const cached = await cache.match('/index.html', { ignoreVary: true });
       try {
         const networkResponse = await fetch(request);
         if (networkResponse && networkResponse.ok) {
@@ -149,7 +152,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    const cached = await cache.match(request);
+    const cached = await cache.match(request, { ignoreVary: true });
     if (cached) return cached;
     try {
       const networkResponse = await fetch(request);

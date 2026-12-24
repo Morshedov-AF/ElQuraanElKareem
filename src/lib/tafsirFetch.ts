@@ -1,4 +1,12 @@
-export type TafsirSource = 'local' | 'alquran';
+import {
+  describeBookError,
+  downloadBookFiles,
+  loadBookFile,
+  registerBookCacheReset,
+  RemoteBookError,
+} from './remoteBooks';
+
+export type TafsirSource = 'local' | 'remote';
 export type TafsirGroup = 'general' | 'shia';
 
 export interface TafsirEdition {
@@ -6,24 +14,24 @@ export interface TafsirEdition {
   label: string;
   group: TafsirGroup;
   source: TafsirSource;
-  /** Folder name under /tafsir for local books. */
+  /** Folder name under books/tafsir in the GitHub books repo. */
   folder?: string;
 }
 
 /**
- * Tafsir books bundled with the app. Each book has one JSON file per surah
- * under /tafsir/<folder>/<surah>.jsonz, compressed (local data,
- * fetched once at build time by scripts/fetch-tafsir.mjs).
+ * Tafsir books: all books are downloaded from the GitHub books repo on first
+ * use and saved for offline reading. Each book has one JSON file per surah
+ * under books/tafsir/<folder>/<surah>.jsonz.
  */
 export const TAFSIR_EDITIONS: TafsirEdition[] = [
-  { id: 'ar.jalalayn', label: 'تفسير الجلالين', group: 'general', source: 'local', folder: 'jalalayn' },
-  { id: 'ar.muyassar', label: 'التفسير الميسّر', group: 'general', source: 'local', folder: 'muyassar' },
-  { id: 'ar.qurtubi', label: 'الجامع لأحكام القرآن — القرطبي', group: 'general', source: 'local', folder: 'qurtubi' },
-  { id: 'shia.mizan', label: 'الميزان في تفسير القرآن — الطباطبائي', group: 'shia', source: 'local', folder: 'mizan' },
-  { id: 'shia.majma', label: 'مجمع البيان — الطبرسي', group: 'shia', source: 'local', folder: 'majma' },
-  { id: 'shia.tibyan', label: 'التبيان — الطوسي', group: 'shia', source: 'local', folder: 'tibyan' },
-  { id: 'shia.burhan', label: 'تفسير البرهان — البحراني', group: 'shia', source: 'local', folder: 'burhan' },
-  { id: 'shia.safi', label: 'تفسير الصافي — الفيض الكاشاني', group: 'shia', source: 'local', folder: 'safi' },
+  { id: 'ar.jalalayn', label: 'تفسير الجلالين', group: 'general', source: 'remote', folder: 'jalalayn' },
+  { id: 'ar.muyassar', label: 'التفسير الميسّر', group: 'general', source: 'remote', folder: 'muyassar' },
+  { id: 'ar.qurtubi', label: 'الجامع لأحكام القرآن — القرطبي', group: 'general', source: 'remote', folder: 'qurtubi' },
+  { id: 'shia.mizan', label: 'الميزان في تفسير القرآن — الطباطبائي', group: 'shia', source: 'remote', folder: 'mizan' },
+  { id: 'shia.majma', label: 'مجمع البيان — الطبرسي', group: 'shia', source: 'remote', folder: 'majma' },
+  { id: 'shia.tibyan', label: 'التبيان — الطوسي', group: 'shia', source: 'remote', folder: 'tibyan' },
+  { id: 'shia.burhan', label: 'تفسير البرهان — البحراني', group: 'shia', source: 'remote', folder: 'burhan' },
+  { id: 'shia.safi', label: 'تفسير الصافي — الفيض الكاشاني', group: 'shia', source: 'remote', folder: 'safi' },
 ];
 export const TAFSIR_EDITION_IDS = TAFSIR_EDITIONS.map((edition) => edition.id);
 export const DEFAULT_TAFSIR_EDITION = 'ar.muyassar';
@@ -40,60 +48,68 @@ export interface TafsirSurah {
   ayahs: Record<string, number>;
 }
 
-const LOCAL_TAFSIR_BASE = `${import.meta.env?.BASE_URL ?? '/'}tafsir`;
-
-/** Local folders for non-tafsir texts used in the ayah modal (English translation). */
-const LOCAL_TRANSLATION_FOLDERS: Record<string, string> = {
-  'en.sahih': 'en-sahih',
-  'en.pickthall': 'en-pickthall',
-  'en.yusufali': 'en-yusufali',
-};
-
-export const TRANSLATION_EDITIONS: { id: string; label: string }[] = [
-  { id: 'en.sahih', label: 'Sahih International' },
-  { id: 'en.pickthall', label: 'Pickthall' },
-  { id: 'en.yusufali', label: 'Yusuf Ali' },
+/** English translations used in the ayah modal, also loaded from the books repo. */
+export const TRANSLATION_EDITIONS: { id: string; label: string; folder: string }[] = [
+  { id: 'en.sahih', label: 'Sahih International', folder: 'en-sahih' },
+  { id: 'en.pickthall', label: 'Pickthall', folder: 'en-pickthall' },
+  { id: 'en.yusufali', label: 'Yusuf Ali', folder: 'en-yusufali' },
 ];
 
-/** Parsed local surah files, kept for the session to avoid refetching. */
+/** Parsed surah files, kept for the session to avoid refetching. */
 const surahCache = new Map<string, TafsirSurah>();
 
 /** Parsed combined search indexes, kept for the session to avoid refetching. */
 const tafsirIndexCache = new Map<string, { surah: number; text: string }[]>();
 
-/** Decompresses a gzip JSON file (served from /tafsir). */
+registerBookCacheReset(() => {
+  surahCache.clear();
+  tafsirIndexCache.clear();
+});
+
+const SURAH_COUNT = 114;
+
+/** Decompresses a gzip JSON file. */
 async function readGzipJson(buffer: ArrayBuffer): Promise<unknown> {
   const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'));
   const text = await new Response(stream).text();
   return JSON.parse(text);
 }
 
-/** Fetches a local surah file from /tafsir/<folder>/<surah>.jsonz. */
-async function fetchLocalSurah(
+function normalizeSurah(json: unknown): TafsirSurah | null {
+  if (!json || typeof json !== 'object' || !Array.isArray((json as TafsirSurah).blocks)) return null;
+  const raw = json as Partial<TafsirSurah>;
+  return {
+    blocks: raw.blocks as string[],
+    ayahs: raw.ayahs && typeof raw.ayahs === 'object' ? (raw.ayahs as Record<string, number>) : {},
+  };
+}
+
+/** Finds the books-repo folder for a tafsir or translation edition id. */
+function folderForEdition(edition: string): string | undefined {
+  const tafsir = TAFSIR_EDITIONS.find((item) => item.id === edition);
+  if (tafsir?.folder) return tafsir.folder;
+  return TRANSLATION_EDITIONS.find((item) => item.id === edition)?.folder;
+}
+
+/** Fetches one tafsir or translation surah from saved storage or the GitHub books repo. */
+async function fetchRemoteSurah(
   folder: string,
   surah: number,
   signal?: AbortSignal,
 ): Promise<TafsirSurah | null> {
-  const key = `${folder}/${surah}`;
+  const key = `remote/${folder}/${surah}`;
   const cached = surahCache.get(key);
   if (cached) return cached;
 
-  const res = await fetch(`${LOCAL_TAFSIR_BASE}/${folder}/${surah}.jsonz`, signal ? { signal } : undefined);
-  if (!res.ok) {
-    throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
-  }
-  const json = await readGzipJson(await res.arrayBuffer()).catch(() => null);
-  if (!json || typeof json !== 'object' || !Array.isArray((json as TafsirSurah).blocks)) return null;
-  const raw = json as Partial<TafsirSurah>;
-  const data: TafsirSurah = {
-    blocks: raw.blocks as string[],
-    ayahs: raw.ayahs && typeof raw.ayahs === 'object' ? (raw.ayahs as Record<string, number>) : {},
-  };
+  const buffer = await loadBookFile(`tafsir/${folder}/${surah}.jsonz`, signal);
+  const json = await readGzipJson(buffer).catch(() => null);
+  const data = normalizeSurah(json);
+  if (!data) return null;
   surahCache.set(key, data);
   return data;
 }
 
-/** Fetches the combined search index of one bundled tafsir book. */
+/** Fetches the combined search index of one tafsir book from the books repo. */
 export async function fetchTafsirIndex(
   edition: string,
   signal?: AbortSignal,
@@ -104,12 +120,10 @@ export async function fetchTafsirIndex(
   const cached = tafsirIndexCache.get(folder);
   if (cached) return cached;
   try {
-    const res = await fetch(`${LOCAL_TAFSIR_BASE}/${folder}/index.jsonz`, signal ? { signal } : undefined);
-    if (!res.ok) return null;
-    const json = await readGzipJson(await res.arrayBuffer()).catch(() => null);
+    const buffer = await loadBookFile(`tafsir/${folder}/index.jsonz`, signal);
+    const json: unknown = await readGzipJson(buffer).catch(() => null);
     if (!Array.isArray(json)) return null;
     const data = json as { surah: number; text: string }[];
-    // Cache under a synthetic key in surahCache's map is not ideal; use a dedicated map instead.
     tafsirIndexCache.set(folder, data);
     return data;
   } catch {
@@ -117,15 +131,30 @@ export async function fetchTafsirIndex(
   }
 }
 
-/** Fetches the local JSON file of one surah for a bundled tafsir book. */
+/** Fetches the JSON file of one surah for a tafsir book. */
 export async function fetchTafsirSurah(
   edition: string,
   surah: number,
   signal?: AbortSignal,
 ): Promise<TafsirSurah | null> {
+  const folder = folderForEdition(edition);
+  if (!folder) return null;
+  return fetchRemoteSurah(folder, surah, signal);
+}
+
+/** Downloads every surah file and the search index of one tafsir book. */
+export async function downloadTafsirBook(
+  edition: string,
+  onProgress?: (done: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<void> {
   const meta = TAFSIR_EDITIONS.find((item) => item.id === edition);
-  if (!meta?.folder) return null;
-  return fetchLocalSurah(meta.folder, surah, signal);
+  if (!meta?.folder) return;
+  const paths = [`tafsir/${meta.folder}/index.jsonz`];
+  for (let surah = 1; surah <= SURAH_COUNT; surah += 1) {
+    paths.push(`tafsir/${meta.folder}/${surah}.jsonz`);
+  }
+  await downloadBookFiles(paths, onProgress, signal);
 }
 
 export async function fetchEdition(
@@ -134,12 +163,11 @@ export async function fetchEdition(
   edition: string,
   signal: AbortSignal,
 ): Promise<FetchResult> {
-  const meta = TAFSIR_EDITIONS.find((item) => item.id === edition);
-  const localFolder = meta?.source === 'local' ? meta.folder : LOCAL_TRANSLATION_FOLDERS[edition];
+  const folder = folderForEdition(edition);
 
-  if (localFolder) {
+  if (folder) {
     try {
-      const data = await fetchLocalSurah(localFolder, surah, signal);
+      const data = await fetchRemoteSurah(folder, surah, signal);
       if (!data) return { text: null, ok: false, error: 'لا توجد بيانات متاحة.' };
       const index = data.ayahs[String(ayah)];
       const text = typeof index === 'number' ? data.blocks[index] : undefined;
@@ -151,9 +179,8 @@ export async function fetchEdition(
       if ((err as { name?: string })?.name === 'AbortError') {
         return { text: null, ok: false, error: 'TIMEOUT' };
       }
-      const status = (err as { status?: number })?.status;
-      if (typeof status === 'number') {
-        return { text: null, ok: false, error: `تعذّر جلب البيانات (HTTP ${status}).` };
+      if (err instanceof RemoteBookError) {
+        return { text: null, ok: false, error: describeBookError(err) };
       }
       return { text: null, ok: false, error: 'تعذّر الاتصال بالإنترنت أو الخدمة.' };
     }

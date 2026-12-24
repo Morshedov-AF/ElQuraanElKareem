@@ -14,6 +14,7 @@ import { getQuranFont } from './lib/quranFonts';
 import { downloadedRecitersForSurah } from './lib/downloads';
 import type { DownloadLocation, DownloadSettingUnit } from './lib/downloads';
 import { configureExtraRules, formatNumber, formatTime } from './lib/arabic';
+import { checkBooksVersion } from './lib/remoteBooks';
 import type { SearchOptions } from './lib/arabic';
 import {
   applyNightMode,
@@ -895,6 +896,11 @@ const INTERNAL_HOSTS = new Set([
 export default function App() {
   const { path, navigate } = useAppRouter();
   const settings = usePrayerSettings();
+
+  // Clear old saved books when the GitHub books repo version changes.
+  useEffect(() => {
+    void checkBooksVersion();
+  }, []);
 
   // Reschedule prayer reminders after any settings change.
   useEffect(() => {

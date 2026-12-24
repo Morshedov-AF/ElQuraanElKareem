@@ -1,3 +1,5 @@
+import { describeBookError, loadBookFile, registerBookCacheReset } from './remoteBooks';
+
 export interface MafatihChapterRow {
   type: 'chapter';
   title: string;
@@ -38,17 +40,18 @@ export interface MafatihBook {
 
 export type MafatihBookSource = 'mafatih' | 'nahj';
 
-const BASE_URL = import.meta.env?.BASE_URL ?? '/';
-const BOOK_URLS: Record<MafatihBookSource, string> = {
-  mafatih: `${BASE_URL}mafatih/book.json`,
-  nahj: `${BASE_URL}nahj/book.json`,
-};
 const cachedBooks: Partial<Record<MafatihBookSource, MafatihBook>> = {};
 const pendingBooks: Partial<Record<MafatihBookSource, Promise<MafatihBook>>> = {};
 
-const BOOK_CACHE = 'sakina-books';
+registerBookCacheReset(() => {
+  for (const key of Object.keys(cachedBooks) as MafatihBookSource[]) delete cachedBooks[key];
+  for (const key of Object.keys(pendingBooks) as MafatihBookSource[]) delete pendingBooks[key];
+});
 
-/** Loads a bundled book once and keeps it for the session. */
+/**
+ * Loads a book once and keeps it for the session. The book is downloaded from
+ * the GitHub books repo on first use and saved for offline reading.
+ */
 export async function fetchMafatihBook(
   source: MafatihBookSource = 'mafatih',
   signal?: AbortSignal,
@@ -56,42 +59,17 @@ export async function fetchMafatihBook(
   const cached = cachedBooks[source];
   if (cached) return cached;
   if (!pendingBooks[source]) {
-    const url = BOOK_URLS[source];
-    const clearPending = () => {
-      pendingBooks[source] = undefined;
-    };
-    signal?.addEventListener('abort', clearPending, { once: true });
     pendingBooks[source] = (async () => {
       try {
-        const response = await fetch(url, { signal });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const clone = response.clone();
-        const book = (await response.json()) as MafatihBook;
+        const buffer = await loadBookFile(`${source}/book.json`, signal);
+        const book = JSON.parse(new TextDecoder().decode(buffer)) as MafatihBook;
         cachedBooks[source] = book;
-        try {
-          const cache = await caches.open(BOOK_CACHE);
-          await cache.put(url, clone);
-        } catch {
-          // Caching is optional; the book still works this session.
-        }
         return book;
       } catch (error) {
-        if (signal?.aborted) throw error;
-        try {
-          const cache = await caches.open(BOOK_CACHE);
-          const cachedResponse = await cache.match(url);
-          if (cachedResponse) {
-            const book = (await cachedResponse.json()) as MafatihBook;
-            cachedBooks[source] = book;
-            return book;
-          }
-        } catch {
-          // Ignore cache errors and rethrow the original error.
-        }
-        throw error;
+        if ((error as { name?: string })?.name === 'AbortError') throw error;
+        throw new Error(describeBookError(error));
       }
     })().finally(() => {
-      signal?.removeEventListener('abort', clearPending);
       pendingBooks[source] = undefined;
     });
   }

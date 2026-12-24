@@ -1,30 +1,56 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { collectOfflineAssets } from '../scripts/list-offline-assets.mjs';
 
-test('offline cache: shell cache version is v5', () => {
+const REMOTE_TAFSIR_FOLDERS = [
+  'burhan',
+  'jalalayn',
+  'majma',
+  'mizan',
+  'muyassar',
+  'qurtubi',
+  'safi',
+  'tibyan',
+];
+const REMOTE_TRANSLATION_FOLDERS = ['en-sahih', 'en-pickthall', 'en-yusufali'];
+
+test('offline cache: shell cache version is v7', () => {
   const source = readFileSync('public/sw.js', 'utf8');
-  assert.match(source, /SHELL_CACHE = SHELL_CACHE_PREFIX \+ 'v5'/);
+  assert.match(source, /SHELL_CACHE = SHELL_CACHE_PREFIX \+ 'v7'/);
 });
 
-test('offline cache: install precaches bundled tafsir JSONZ files and both books', () => {
+test('offline cache: install precaches no book files', () => {
   const source = readFileSync('public/sw.js', 'utf8');
   assert.match(source, /fetch\('\/offline-precache\.json'/);
   const assets = collectOfflineAssets();
-  const expectedTafsir = readdirSync('public/tafsir', { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((entry) =>
-      readdirSync(`public/tafsir/${entry.name}`)
-        .filter((file) => file.endsWith('.jsonz'))
-        .map((file) => `/tafsir/${entry.name}/${file}`),
-    );
-  for (const url of expectedTafsir) {
-    assert.equal(assets.includes(url), true, `missing ${url}`);
+  assert.deepEqual(assets, []);
+  assert.equal(existsSync('public/tafsir'), false);
+  assert.equal(existsSync('public/mafatih'), false);
+  assert.equal(existsSync('public/nahj'), false);
+});
+
+test('remote books: the staged books repo has every book file and its search index', () => {
+  for (const folder of REMOTE_TAFSIR_FOLDERS) {
+    for (const file of ['1.jsonz', '114.jsonz', 'index.jsonz']) {
+      assert.equal(
+        existsSync(`books-repo/books/tafsir/${folder}/${file}`),
+        true,
+        `missing books-repo/books/tafsir/${folder}/${file}`,
+      );
+    }
+    assert.equal(existsSync(`public/tafsir/${folder}`), false, `${folder} is still in public`);
   }
-  assert.equal(assets.includes('/tafsir/muyassar/index.jsonz'), true);
-  assert.equal(assets.includes('/tafsir/muyassar/1.jsonz'), true);
-  assert.equal(assets.includes('/mafatih/book.json'), true);
-  assert.equal(assets.includes('/nahj/book.json'), true);
-  assert.equal(assets.every((url) => url.startsWith('/')), true);
+  for (const folder of REMOTE_TRANSLATION_FOLDERS) {
+    assert.equal(
+      existsSync(`books-repo/books/tafsir/${folder}/index.jsonz`),
+      true,
+      `missing books-repo/books/tafsir/${folder}/index.jsonz`,
+    );
+    assert.equal(existsSync(`public/tafsir/${folder}`), false, `${folder} is still in public`);
+  }
+  assert.equal(existsSync('books-repo/books/mafatih/book.json'), true);
+  assert.equal(existsSync('books-repo/books/nahj/book.json'), true);
+  assert.equal(existsSync('public/mafatih/book.json'), false);
+  assert.equal(existsSync('public/nahj/book.json'), false);
 });

@@ -27,21 +27,33 @@ test('offline cold start: Quran, tafsir, and Mafatih open from cache', async ({ 
   // Let the install's waitUntil (precache) finish.
   await page.waitForTimeout(2000);
 
-  // 2. Go offline and reload (cold start from cache).
+  // 2. While online, open Tafsir once so its book downloads and is saved.
+  await page.locator('button.nav-link:has-text("تفاسير")').click();
+  await page.waitForLoadState('domcontentloaded');
+  await expect(page.locator('.tafsir-ayah-body').first()).toBeVisible({ timeout: 120000 });
+
+  // 3. While online, open Mafatih once so its book downloads and is saved.
+  await page.locator('button.nav-link:has-text("متفرقات")').click();
+  await page.waitForLoadState('domcontentloaded');
+  await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+  await expect(
+    page.locator('.mafatih-book-title, .mafatih-page-count, .mafatih-body').first(),
+  ).toBeVisible({ timeout: 120000 });
+
+  // 4. Go offline and reload (cold start from cache).
   await context.setOffline(true);
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
 
-  // 3. Quran opens from cache.
+  // 5. Quran opens from cache.
   await expect(page.getByText(/بِسْمِ/).first()).toBeVisible({ timeout: 30000 });
 
-  // 4. Tafsir opens from cache.
+  // 6. Tafsir opens from the saved copy.
   await page.locator('button.nav-link:has-text("تفاسير")').click();
   await page.waitForLoadState('domcontentloaded');
-  // Default book (Mizan) first surah is open; wait for its tafsir body.
   await expect(page.locator('.tafsir-ayah-body').first()).toBeVisible({ timeout: 30000 });
 
-  // 5. Mafatih opens from cache.
+  // 7. Mafatih opens from the saved copy.
   await page.locator('button.nav-link:has-text("متفرقات")').click();
   await page.waitForLoadState('domcontentloaded');
   await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
@@ -49,7 +61,7 @@ test('offline cold start: Quran, tafsir, and Mafatih open from cache', async ({ 
     page.locator('.mafatih-book-title, .mafatih-page-count, .mafatih-body').first(),
   ).toBeVisible({ timeout: 30000 });
 
-  // Open one book page to confirm page text also comes from cache.
+  // Open one book page to confirm page text also comes from the saved copy.
   const firstToc = page.locator('.mafatih-toc-link').first();
   if (await firstToc.count()) {
     await firstToc.click();

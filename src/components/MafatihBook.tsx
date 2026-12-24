@@ -26,6 +26,7 @@ export function MafatihBook({
 }) {
   const [book, setBook] = useState<MafatihBookData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<number | null>(null);
   const [pageInput, setPageInput] = useState('');
   const [query, setQuery] = useState('');
@@ -68,10 +69,11 @@ export function MafatihBook({
       })
       .catch((err) => {
         if ((err as { name?: string })?.name === 'AbortError') return;
-        setError('تعذّر تحميل الكتاب. تحقق من الاتصال وأعد المحاولة.');
+        const message = (err as { message?: string })?.message;
+        setError(message || 'تعذّر تحميل الكتاب. تحقق من الاتصال وأعد المحاولة.');
       });
     return () => controller.abort();
-  }, [active, book, source]);
+  }, [active, book, source, attempt]);
 
   const index = useMemo(() => (book ? buildMafatihIndex(book.toc) : []), [book]);
 
@@ -145,8 +147,24 @@ export function MafatihBook({
   );
 
   if (!active) return null;
-  if (error) return <p className="tafsir-book-status">{error}</p>;
-  if (!book) return <p className="tafsir-book-status">جارٍ تحميل الكتاب…</p>;
+  if (error) {
+    return (
+      <div className="tafsir-book-status">
+        <p>{error}</p>
+        <button
+          type="button"
+          className="soft-btn"
+          onClick={() => {
+            setError(null);
+            setAttempt((value) => value + 1);
+          }}
+        >
+          إعادة المحاولة
+        </button>
+      </div>
+    );
+  }
+  if (!book) return <p className="tafsir-book-status">جارٍ تنزيل الكتاب…</p>;
 
   const groups = index;
 

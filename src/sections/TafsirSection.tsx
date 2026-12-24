@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchTafsirSurah, fetchTafsirIndex, TAFSIR_EDITIONS, type TafsirSurah } from '../lib/tafsirFetch';
+import { downloadTafsirBook, fetchTafsirSurah, fetchTafsirIndex, TAFSIR_EDITIONS, type TafsirSurah } from '../lib/tafsirFetch';
+import { describeBookError, registerBookCacheReset } from '../lib/remoteBooks';
 import { formatNumber } from '../lib/arabic';
 import { quran } from '../lib/corpus';
 import { normalizeArabic } from '../lib/tafsirSearch.js';
-import { loadHifz, saveHifz, type HifzItem } from '../lib/storage';
 import { Fold } from '../components/Fold';
 import { SectionTabs } from '../components/SectionTabs';
 
-type TafsirTab = 'mizan' | 'muyassar' | 'jalalayn' | 'hifz';
+type TafsirTab = 'mizan' | 'muyassar' | 'jalalayn';
 
 const TAFSIR_TABS: { id: TafsirTab; label: string }[] = [
   { id: 'mizan', label: 'تفسير الميزان' },
   { id: 'muyassar', label: 'التفسير الميسر' },
   { id: 'jalalayn', label: 'تفسير الجلالين' },
-  { id: 'hifz', label: 'مراجعة الحفظ' },
 ];
-
-/** Spaced-repetition intervals in days for hifz review steps. */
-const HIFZ_INTERVALS = [0, 1, 3, 7, 14, 30, 60];
 
 interface TafsirBookDef {
   edition: string;
@@ -47,6 +43,7 @@ const TAFSIR_BOOKS: Record<'mizan' | 'muyassar' | 'jalalayn', TafsirBookDef> = {
 function TafsirSurahBody({ edition, surah }: { edition: string; surah: number }) {
   const [data, setData] = useState<TafsirSurah | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,15 +55,25 @@ function TafsirSurahBody({ edition, surah }: { edition: string; surah: number })
         if (result) setData(result);
         else setError('لا توجد بيانات متاحة.');
       })
-      .catch(() => {
+      .catch((err) => {
         if (controller.signal.aborted) return;
-        setError('تعذّر تحميل التفسير.');
+        const message = describeBookError(err);
+        setError(message === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : message);
       });
     return () => controller.abort();
-  }, [edition, surah]);
+  }, [edition, surah, attempt]);
 
-  if (error) return <p className="tafsir-book-status">{error}</p>;
-  if (!data) return <p className="tafsir-book-status">جارٍ التحميل…</p>;
+  if (error) {
+    return (
+      <div className="tafsir-book-status">
+        <p>{error}</p>
+        <button type="button" className="soft-btn" onClick={() => setAttempt((value) => value + 1)}>
+          إعادة المحاولة
+        </button>
+      </div>
+    );
+  }
+  if (!data) return <p className="tafsir-book-status">جارٍ تحميل التفسير…</p>;
 
   const surahData = quran.surahs[surah - 1];
   // Consecutive ayahs that share one tafsir block show together.
@@ -90,26 +97,32 @@ function TafsirSurahBody({ edition, surah }: { edition: string; surah: number })
 
   return (
     <div className="tafsir-ayah-list">
-      {segments.map((segment) => {
+      {segments.map((segment, index) => {
         const text = segment.blockIndex !== undefined ? data.blocks[segment.blockIndex] : undefined;
+        const title =
+          segment.from === segment.to
+            ? `الآية ${formatNumber(segment.from)}`
+            : `الآيات ${formatNumber(segment.from)}–${formatNumber(segment.to)}`;
         return (
-          <section key={segment.from} className="tafsir-ayah">
-            <span className="tafsir-ayah-no">
-              {segment.from === segment.to
-                ? `الآية ${formatNumber(segment.from)}`
-                : `الآيات ${formatNumber(segment.from)}–${formatNumber(segment.to)}`}
-            </span>
-            {segment.ayahs.map((ayah) => (
-              <p key={ayah.n} className="tafsir-ayah-text">
-                {ayah.text}
-              </p>
-            ))}
-            {text ? (
-              <p className="tafsir-ayah-body">{text}</p>
-            ) : (
-              <p className="tafsir-book-status">لا يوجد تفسير لهذه الآية.</p>
-            )}
-          </section>
+          <Fold
+            key={segment.from}
+            nested
+            title={title}
+            defaultOpen={index === 0}
+          >
+            <div className="tafsir-ayah">
+              {segment.ayahs.map((ayah) => (
+                <p key={ayah.n} className="tafsir-ayah-text">
+                  {ayah.text}
+                </p>
+              ))}
+              {text ? (
+                <p className="tafsir-ayah-body">{text}</p>
+              ) : (
+                <p className="tafsir-book-status">لا يوجد تفسير لهذه الآية.</p>
+              )}
+            </div>
+          </Fold>
         );
       })}
     </div>
@@ -119,11 +132,20 @@ function TafsirSurahBody({ edition, surah }: { edition: string; surah: number })
 /** Cached joined tafsir text for one edition, shared across searches. */
 const tafsirTextCache = new Map<string, { surah: number; text: string; normalized: string; map: number[] }[]>();
 
+registerBookCacheReset(() => tafsirTextCache.clear());
+
 function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
   const [openId, setOpenId] = useState<string | null>('1');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{ surah: number; snippet: string }[]>([]);
   const [searching, setSearching] = useState(false);
+  const [download, setDownload] = useState({
+    running: false,
+    done: 0,
+    total: 115,
+    message: null as string | null,
+    error: null as string | null,
+  });
   const toggle = useCallback((id: string) => {
     setOpenId((current) => (current === id ? null : id));
   }, []);
@@ -134,6 +156,30 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
     window.requestAnimationFrame(() => {
       document.getElementById(`tafsir-surah-${edition}-${value}`)?.scrollIntoView({ behavior: 'auto', block: 'start' });
     });
+  };
+
+  const downloadFullBook = async () => {
+    setDownload({ running: true, done: 0, total: 115, message: null, error: null });
+    try {
+      await downloadTafsirBook(edition, (done, total) => {
+        setDownload((current) => ({ ...current, done, total }));
+      });
+      setDownload({
+        running: false,
+        done: 115,
+        total: 115,
+        message: 'تم تنزيل الكتاب وحفظه للاستخدام دون إنترنت.',
+        error: null,
+      });
+    } catch (err) {
+      const message = describeBookError(err);
+      setDownload((current) => ({
+        ...current,
+        running: false,
+        message: null,
+        error: message === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : message,
+      }));
+    }
   };
 
   useEffect(() => {
@@ -202,6 +248,24 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
         {title}
       </h2>
       <p className="tafsir-book-author">{author}</p>
+      <div className="tafsir-book-download">
+        <button
+          type="button"
+          className="soft-btn"
+          disabled={download.running}
+          onClick={downloadFullBook}
+        >
+          {download.running
+            ? `جارٍ تنزيل الكتاب… ${formatNumber(download.done)} / ${formatNumber(download.total)}`
+            : 'تنزيل الكتاب كاملاً'}
+        </button>
+        {download.message && (
+          <p className="mafatih-search-hint app-instruction">{download.message}</p>
+        )}
+        {download.error && (
+          <p className="mafatih-search-hint app-instruction">{download.error}</p>
+        )}
+      </div>
       <label className="tafsir-book-jump">
         <span className="tafsir-jump-label">انتقل إلى سورة:</span>
         <select value={openId ?? ''} onChange={(event) => jump(event.target.value)}>
@@ -280,84 +344,6 @@ function TafsirBookPanel({ edition, title, author }: TafsirBookDef) {
         })}
       </div>
     </>
-  );
-}
-
-/** Lists memorized ayahs and schedules them with a simple spaced repetition. */
-function HifzReview({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: number) => void }) {
-  const [items, setItems] = useState<HifzItem[]>(loadHifz);
-  const [now, setNow] = useState(() => Date.now());
-
-  const persist = (next: HifzItem[]) => {
-    saveHifz(next);
-    setItems(next);
-    setNow(Date.now());
-  };
-
-  const review = (item: HifzItem, remembered: boolean) => {
-    const next = items.map((entry) => {
-      if (entry.surah !== item.surah || entry.ayah !== item.ayah) return entry;
-      if (!remembered) return { ...entry, step: 0, due: Date.now() };
-      const step = Math.min(entry.step + 1, HIFZ_INTERVALS.length - 1);
-      return { ...entry, step, due: Date.now() + HIFZ_INTERVALS[step] * 86400000 };
-    });
-    persist(next);
-  };
-
-  const remove = (item: HifzItem) => {
-    persist(items.filter((entry) => !(entry.surah === item.surah && entry.ayah === item.ayah)));
-  };
-
-  const sorted = [...items].sort((a, b) => a.due - b.due);
-  const dueCount = items.filter((item) => item.due <= now).length;
-
-  if (items.length === 0) {
-    return (
-      <p className="misc-lead">
-        لا توجد آيات في مراجعة الحفظ. افتح تفسير أي آية ثم اختر «إضافة إلى مراجعة الحفظ».
-      </p>
-    );
-  }
-
-  return (
-    <div className="hifz-review">
-      <p className="misc-lead">
-        لديك {formatNumber(items.length)} آية للمراجعة، منها {formatNumber(dueCount)} مستحقة الآن.
-      </p>
-      <ul className="hifz-list">
-        {sorted.map((item) => {
-          const surah = quran.surahs[item.surah - 1];
-          const ayah = surah?.ayahs[item.ayah - 1];
-          const isDue = item.due <= now;
-          const daysLeft = Math.ceil((item.due - now) / 86400000);
-          return (
-            <li key={`${item.surah}:${item.ayah}`} className="hifz-item card">
-              <div className="hifz-item-head">
-                <strong>سورة {surah?.name} · الآية {formatNumber(item.ayah)}</strong>
-                <span className="hifz-status">
-                  {isDue ? 'مستحقة الآن' : `المراجعة بعد ${formatNumber(daysLeft)} يوم`}
-                </span>
-              </div>
-              {ayah && <p className="hifz-text">{ayah.text}</p>}
-              <div className="hifz-actions">
-                <button type="button" className="mode-btn" onClick={() => onOpenAyah(item.surah, item.ayah)}>
-                  اقرأ
-                </button>
-                <button type="button" className="mode-btn" onClick={() => review(item, false)}>
-                  نسيت
-                </button>
-                <button type="button" className="mode-btn is-active" onClick={() => review(item, true)}>
-                  تذكرت
-                </button>
-                <button type="button" className="mode-btn" onClick={() => remove(item)}>
-                  إزالة
-                </button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
   );
 }
 
@@ -463,7 +449,7 @@ function MultiTafsirSearch({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: n
   );
 }
 
-/** The «تفاسير» page: the three tafsir books and the hifz review as tabs. */
+/** The «تفاسير» page: the three tafsir books as tabs. */
 export function TafsirSection({
   active,
   onOpenAyah,
@@ -507,20 +493,6 @@ export function TafsirSection({
           </section>
         );
       })}
-
-      {activeTab === 'hifz' && (
-        <section
-          className="misc-block"
-          id="tafsir-panel-hifz"
-          role="tabpanel"
-          aria-labelledby="tafsir-tab-hifz"
-        >
-          <header className="misc-head">
-            <h2>مراجعة الحفظ</h2>
-          </header>
-          <HifzReview onOpenAyah={onOpenAyah} />
-        </section>
-      )}
     </section>
   );
 }

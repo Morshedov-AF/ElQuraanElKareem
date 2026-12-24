@@ -1,13 +1,13 @@
-// Builds one combined search index per tafsir book from the per-surah files,
-// so the app can load all texts in a single request instead of 114.
-// Run with: node scripts/build-tafsir-index.mjs
+// Builds one combined search index per tafsir book from the per-surah files
+// in books-repo/books/tafsir, so the app can load all texts in a single
+// request instead of 114. Run with: node scripts/build-tafsir-index.mjs
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(__dirname, '../public/tafsir');
+const ROOT = resolve(__dirname, '../books-repo/books/tafsir');
 const SURAHS = 114;
 
 async function main() {
@@ -21,6 +21,8 @@ async function main() {
   for (const entry of folders) {
     if (!entry.isDirectory()) continue;
     const folder = entry.name;
+    // English translations are not part of the tafsir search index.
+    if (folder.startsWith('en-')) continue;
     const dir = join(ROOT, folder);
     const items = await readdir(dir);
     const hasSurahs = items.some((f) => /^\d+\.jsonz$/.test(f));

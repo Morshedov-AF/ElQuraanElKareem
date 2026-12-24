@@ -298,12 +298,11 @@ export function SearchSection({
 
             <div className="results-list">
               {visibleGroups.map((group) => (
-                <section
+                <Fold
                   key={group.surahNumber}
-                  className="result-group card"
-                  aria-label={`سورة ${group.surahName}`}
+                  defaultOpen
+                  title={`سورة ${group.surahName}`}
                 >
-                  <h2 className="result-surah">سورة {group.surahName}</h2>
                   {group.results.map(({ ayah }) => {
                     const openThisAyah = () =>
                       onOpenAyah(ayah.surahNumber, ayah.ayahNumber, response.terms[0] ?? trimmedQuery);
@@ -327,7 +326,7 @@ export function SearchSection({
                       </article>
                     );
                   })}
-                </section>
+                </Fold>
               ))}
             </div>
 

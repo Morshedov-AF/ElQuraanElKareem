@@ -26,6 +26,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
   const [translationError, setTranslationError] = useState<string | null>(null);
   const [tafsirError, setTafsirError] = useState<string | null>(null);
   const timedOutRef = useRef(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [edition, setEdition] = useState<string>(loadTafsirEdition);
   const [translationEdition, setTranslationEdition] = useState<string>(() => localStorage.getItem('tafsir-translation-edition') || 'en.sahih');
   const [note, setNote] = useState<string>(() => loadNotes()[ayahKey(surah, ayah)] ?? '');
@@ -78,7 +79,7 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [surah, ayah, edition, translationEdition]);
+  }, [surah, ayah, edition, translationEdition, retryCount]);
 
   useEffect(() => {
     setNote(loadNotes()[ayahKey(surah, ayah)] ?? '');
@@ -153,6 +154,11 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
             {translationError ? <p dir="rtl">{translationError}</p> : <p className="ayah-info-translation" dir="ltr">{translation}</p>}
             <p><strong>التفسير ({tafsirLabel}):</strong></p>
             {tafsirError ? <p dir="rtl">{tafsirError}</p> : <p className="ayah-info-tafsir" dir="rtl">{tafsir}</p>}
+            {(translationError || tafsirError) && (
+              <div className="read-confirm-actions read-confirm-actions-left" style={{ marginTop: 8 }}>
+                <button type="button" className="mode-btn" onClick={() => setRetryCount((c) => c + 1)}>إعادة المحاولة</button>
+              </div>
+            )}
           </>
         )}
         <div className="info-note-box">

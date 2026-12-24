@@ -28,6 +28,7 @@ import {
   ShareIcon,
 } from '../components/Icons';
 import { AyahInfoModal } from '../components/AyahInfoModal';
+import { Capacitor } from '@capacitor/core';
 
 interface ReadSectionProps {
   active: boolean;
@@ -430,8 +431,7 @@ export function ReadSection({
   const tapTimer = useRef<number | null>(null);
   // The verse that asked the user before it plays.
   const [pending, setPending] = useState<{ index: number; ayah: number } | null>(null);
-  const [jumpAyah, setJumpAyah] = useState('');
-  const [mushafPageInput, setMushafPageInput] = useState('');
+  const [jumpValue, setJumpValue] = useState('');
   const [wordMode, setWordMode] = useState(false);
   const [wordTranslations, setWordTranslations] = useState<Record<number, WordInfo[]> | null>(null);
   const [failedWords, setFailedWords] = useState<Set<string>>(() => new Set());
@@ -526,9 +526,10 @@ export function ReadSection({
     openPrompt(index);
   };
 
+  const isWeb = !Capacitor.isNativePlatform();
   const handleAyahClick = (n: number, event: MouseEvent<HTMLParagraphElement>) => {
     if ((event.target as HTMLElement).closest('button')) return;
-    if (window.getSelection()?.toString()) return;
+    if (!isWeb && window.getSelection()?.toString()) return;
     const index = surah.ayahs.findIndex((item) => item.n === n);
     if (index < 0) return;
     // Single tap highlights the verse; a second tap within a short time plays it.
@@ -536,13 +537,25 @@ export function ReadSection({
       window.clearTimeout(tapTimer.current);
       tapTimer.current = null;
       setHighlightedAyah(n);
-      playAyah(n);
+      if (!isWeb) playAyah(n);
       return;
     }
     setHighlightedAyah(n);
     tapTimer.current = window.setTimeout(() => {
       tapTimer.current = null;
     }, 300);
+  };
+  const handleAyahDoubleClick = (n: number) => {
+    if (!isWeb) return;
+    const index = surah.ayahs.findIndex((item) => item.n === n);
+    if (index < 0) return;
+    try {
+      window.getSelection()?.removeAllRanges();
+    } catch {
+      // ignore
+    }
+    setHighlightedAyah(n);
+    playAyah(n);
   };
 
   const listenOnline = () => {
@@ -615,6 +628,27 @@ export function ReadSection({
       if (frame !== 0) window.cancelAnimationFrame(frame);
     };
   }, [active, specialPage, surah.number, pageIndex]);
+
+  /** Reads the shared jump value as an ayah number and opens it in this surah. */
+  const jumpToAyah = () => {
+    const n = Number(jumpValue);
+    if (!Number.isFinite(n) || n < 1 || n > surah.ayahs.length) return;
+    onOpenAyah(surah.number, n);
+    setJumpValue('');
+  };
+
+  /** Reads the shared jump value as a mushaf page number and opens its first ayah. */
+  const jumpToPage = () => {
+    const n = Number(jumpValue);
+    if (!Number.isFinite(n) || n < 1) return;
+    const globalAyah = firstAyahOnMushafPage(n);
+    if (!globalAyah) return;
+    const ref = surahAyahForGlobal(globalAyah);
+    if (!ref) return;
+    onOpenAyah(ref.surah, ref.ayah);
+    setJumpValue('');
+  };
+
 
   return (
     <section
@@ -712,24 +746,6 @@ export function ReadSection({
               >
                 إخفاء
               </button>
-              {player.isLoading && <span className="spinner small" aria-hidden="true" />}
-              <button
-                type="button"
-                className="ayah-jump-compact"
-                onClick={() => {
-                  const value = window.prompt('رقم الآية (1-' + surah.ayahs.length + ')', '');
-                  if (value === null) return;
-                  const n = Number(value);
-                  if (!Number.isFinite(n) || n < 1 || n > surah.ayahs.length) return;
-                  onOpenAyah(surah.number, n);
-                }}
-                aria-label="الانتقال إلى آية"
-                title="الانتقال إلى آية"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
             </div>
           </div>
         )}
@@ -783,63 +799,23 @@ export function ReadSection({
             <span className="page-nav-spacer page-next-spacer" aria-hidden="true" />
           )}
           <div className="mushaf-jump-row">
-          <form
-            className="ayah-jump"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const n = Number(jumpAyah);
-              if (!Number.isFinite(n) || n < 1 || n > surah.ayahs.length) return;
-              onOpenAyah(surah.number, n);
-              setJumpAyah('');
-            }}
-          >
-            <label htmlFor="ayah-jump-input" className="sr-only">
-              الانتقال إلى آية
-            </label>
-            <input
-              id="ayah-jump-input"
-              type="number"
-              min={1}
-              max={surah.ayahs.length}
-              value={jumpAyah}
-              onChange={(event) => setJumpAyah(event.target.value)}
-              placeholder={`آية 1-${surah.ayahs.length}`}
-              className="ayah-jump-input"
-            />
-            <button type="submit" className="mode-btn">
-              انتقال
-            </button>
-          </form>
-                      <form
-              className="ayah-jump mushaf-jump"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const n = Number(mushafPageInput);
-                const globalAyah = firstAyahOnMushafPage(n);
-                if (!globalAyah) return;
-                const ref = surahAyahForGlobal(globalAyah);
-                if (!ref) return;
-                onOpenAyah(ref.surah, ref.ayah);
-                setMushafPageInput('');
-              }}
-            >
-              <label htmlFor="mushaf-page-input" className="sr-only">
-                الانتقال إلى صفحة المصحف
-              </label>
-              <input
-                id="mushaf-page-input"
-                type="number"
-                min={1}
-                max={604}
-                value={mushafPageInput}
-                onChange={(event) => setMushafPageInput(event.target.value)}
-                placeholder="صفحة المصحف"
-                className="ayah-jump-input"
-              />
-              <button type="submit" className="mode-btn">
-                مصحف
+            <div className="jump-group">
+              <button type="button" className="mode-btn jump-group-btn" onClick={jumpToAyah}>
+                الى آية
               </button>
-            </form>
+              <input
+                type="number"
+                inputMode="numeric"
+                className="jump-group-input"
+                value={jumpValue}
+                onChange={(event) => setJumpValue(event.target.value)}
+                aria-label="رقم الآية أو الصفحة"
+                title="اكتب رقم الآية ثم الى آية، أو رقم الصفحة ثم إلى صفحة"
+              />
+              <button type="button" className="mode-btn jump-group-btn" onClick={jumpToPage}>
+                إلى صفحة
+              </button>
+            </div>
           </div>
           </header>
       )}
@@ -916,6 +892,7 @@ export function ReadSection({
                 className={`ayah ayah-click${isTarget || isHighlighted ? ' is-target' : ''}${isPlaying ? ' is-playing' : ''}`}
                 data-ayah={ayah.n}
                 onClick={(event) => handleAyahClick(ayah.n, event)}
+                onDoubleClick={() => handleAyahDoubleClick(ayah.n)}
               >
                 <span className={`ayah-text${hideText ? ' is-hidden' : ''}`}>
                   {wordMode

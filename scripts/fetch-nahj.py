@@ -6,7 +6,7 @@ TOC_PAGE = 854
 START_PAGE = 5
 END_PAGE = 560
 BASE = f'https://ar.lib.eshia.ir/{BOOK_ID}/1/'
-OUT = 'public/nahj/book.json'
+OUT = 'books-repo/books/nahj/book.json'
 HEADERS = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'}
 
 

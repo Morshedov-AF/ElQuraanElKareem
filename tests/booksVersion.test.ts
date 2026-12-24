@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import {
+  checkBooksVersion,
+  refreshSavedBooks,
+} from '../src/lib/remoteBooks.js';
+
+function makeStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  const store = {
+    getItem: (key: string) => (data.has(key) ? data.get(key)! : null),
+    setItem: (key: string, value: string) => {
+      data.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      data.delete(key);
+    },
+  };
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: store,
+    configurable: true,
+    writable: true,
+  });
+  return data;
+}
+
+function makeCacheSpy() {
+  const deleted: string[] = [];
+  Object.defineProperty(globalThis, 'caches', {
+    value: {
+      delete: async (name: string) => {
+        deleted.push(name);
+        return true;
+      },
+    },
+    configurable: true,
+    writable: true,
+  });
+  return deleted;
+}
+
+test('books version: version.json exists in the books repo', () => {
+  assert.equal(existsSync('books-repo/books/version.json'), true);
+  const parsed = JSON.parse(readFileSync('books-repo/books/version.json', 'utf8'));
+  assert.equal(typeof parsed.version, 'string');
+  assert.ok(parsed.version.length > 0);
+});
+
+test('books version: new version clears saved books and stores the new version', async () => {
+  const storage = makeStorage({ 'sakina:books:version': 'old' });
+  const deleted = makeCacheSpy();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ version: 'new' }),
+  })) as typeof fetch;
+  try {
+    const changed = await checkBooksVersion();
+    assert.equal(changed, true);
+    assert.deepEqual(deleted, ['sakina-books-v1']);
+    assert.equal(storage.get('sakina:books:version'), 'new');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('books version: same version keeps saved books', async () => {
+  const storage = makeStorage({ 'sakina:books:version': 'same' });
+  const deleted = makeCacheSpy();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ version: 'same' }),
+  })) as typeof fetch;
+  try {
+    const changed = await checkBooksVersion();
+    assert.equal(changed, false);
+    assert.deepEqual(deleted, []);
+    assert.equal(storage.get('sakina:books:version'), 'same');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('books version: missing version.json does not clear saved books', async () => {
+  const storage = makeStorage({ 'sakina:books:version': 'same' });
+  const deleted = makeCacheSpy();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => ({
+    ok: false,
+    status: 404,
+    json: async () => ({}),
+  })) as typeof fetch;
+  try {
+    const changed = await checkBooksVersion();
+    assert.equal(changed, false);
+    assert.deepEqual(deleted, []);
+    assert.equal(storage.get('sakina:books:version'), 'same');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('refreshSavedBooks: clears saved books and the saved version', async () => {
+  const storage = makeStorage({ 'sakina:books:version': 'old' });
+  const deleted = makeCacheSpy();
+  await refreshSavedBooks();
+  assert.deepEqual(deleted, ['sakina-books-v1']);
+  assert.equal(storage.get('sakina:books:version'), undefined);
+});

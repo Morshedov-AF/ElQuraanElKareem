@@ -19,9 +19,10 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 if ('caches' in window) {
   void caches.keys().then((keys) => {
     keys.forEach((key) => {
-      // Keep offline audio caches and the current app-shell cache.
+      // Keep offline audio caches, book caches and the current app-shell cache.
       if (key.startsWith('sakina-audio-')) return;
       if (key.startsWith('sakina-shell-')) return;
+      if (key.startsWith('sakina-books-')) return;
       if (key.startsWith('sakina-')) void caches.delete(key);
     });
   });

@@ -1,7 +1,7 @@
-// Fetches the tafsir texts once at build time and writes local per-surah files
-// under public/tafsir/<book>/<surah>.jsonz, so the app works without any
-// external tafsir API. Each file holds { blocks, ayahs } where ayahs maps the
-// ayah number to the index of its text block.
+// Fetches the tafsir texts once at build time. All books, including the English
+// translations, go to books-repo/books/tafsir/<book>/<surah>.jsonz (uploaded
+// to the GitHub books repo). Each file holds { blocks, ayahs } where ayahs maps
+// the ayah number to its text block index.
 // Run with: node scripts/fetch-tafsir.mjs [--force]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
@@ -9,7 +9,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const OUTPUT = resolve(__dirname, '../public/tafsir');
+const OUTPUT = resolve(__dirname, '../books-repo/books/tafsir');
 const FORCE = process.argv.includes('--force');
 const SURAHS = 114;
 
@@ -32,7 +32,7 @@ const GENERAL_BOOKS = {
   qurtubi: 'ar.qurtubi',
 };
 
-// English translation used in the ayah modal (local folder en-sahih).
+// English translations used in the ayah modal.
 const TRANSLATION_BOOKS = {
   'en-sahih': 'en.sahih',
   'en-pickthall': 'en.pickthall',
@@ -139,8 +139,8 @@ async function runPool(tasks, limit = 3) {
   await Promise.all(workers);
 }
 
-async function downloadBook(folder, fetchSurah) {
-  const dir = resolve(OUTPUT, folder);
+async function downloadBook(folder, fetchSurah, outputRoot) {
+  const dir = resolve(outputRoot, folder);
   await mkdir(dir, { recursive: true });
   const tasks = [];
   for (let surah = 1; surah <= SURAHS; surah++) {
@@ -160,14 +160,14 @@ async function downloadBook(folder, fetchSurah) {
 
 for (const [folder, remoteId] of Object.entries(SHIA_BOOKS)) {
   console.log(`Fetching ${folder}...`);
-  await downloadBook(folder, (surah) => fetchShiaSurah(remoteId, surah));
+  await downloadBook(folder, (surah) => fetchShiaSurah(remoteId, surah), OUTPUT);
 }
 for (const [folder, remoteId] of Object.entries(GENERAL_BOOKS)) {
   console.log(`Fetching ${folder}...`);
-  await downloadBook(folder, (surah) => fetchGeneralSurah(remoteId, surah));
+  await downloadBook(folder, (surah) => fetchGeneralSurah(remoteId, surah), OUTPUT);
 }
 for (const [folder, remoteId] of Object.entries(TRANSLATION_BOOKS)) {
   console.log(`Fetching ${folder}...`);
-  await downloadBook(folder, (surah) => fetchGeneralSurah(remoteId, surah));
+  await downloadBook(folder, (surah) => fetchGeneralSurah(remoteId, surah), OUTPUT);
 }
 console.log('Done.');
