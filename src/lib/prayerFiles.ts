@@ -1,7 +1,7 @@
 // Import and export of PrayerMethods.json and the yearly CSV file.
 // Web uses a normal download; Android writes a cache file and opens the share sheet.
 import { Capacitor } from '@capacitor/core';
-import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { PRAYER_KEYS } from './prayerTimes';
 import { computeSettingsDay, sanitizePrayerSettings } from './prayerSettings';
@@ -19,11 +19,20 @@ async function deliverFile(
   title: string,
 ): Promise<FileDeliveryResult> {
   if (isNative()) {
+    // Write as base64 (raw bytes) so the UTF-8 BOM in CSV content is preserved.
+    // The Filesystem UTF8 encoding path may strip the BOM, which breaks Excel's
+    // encoding detection for Arabic text.
+    const encoder = new TextEncoder();
+    const bytes = encoder.encode(content);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const base64 = btoa(binary);
     const written = await Filesystem.writeFile({
       path: filename,
-      data: content,
+      data: base64,
       directory: Directory.Cache,
-      encoding: Encoding.UTF8,
     });
     const uri =
       written.uri ||
