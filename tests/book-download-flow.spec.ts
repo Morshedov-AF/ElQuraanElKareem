@@ -191,7 +191,7 @@ test('fake books server: offline error when no copy is saved', async ({ page, co
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : 0;
 
-  let online = false;
+  let online = true;
   const handleRoute = async (route: import('@playwright/test').Route) => {
     if (!online) {
       await route.abort('internetdisconnected');
@@ -211,7 +211,6 @@ test('fake books server: offline error when no copy is saved', async ({ page, co
   };
   await context.route(`${RAW_PREFIX}**`, handleRoute);
   await context.route(`${JSDELIVR_PREFIX}**`, handleRoute);
-  await context.setOffline(true);
 
   try {
     await page.addInitScript(() => {
@@ -223,6 +222,24 @@ test('fake books server: offline error when no copy is saved', async ({ page, co
         // Ignore storage failures.
       }
     });
+
+    // Install the app shell while online.
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    await page.waitForFunction(
+      async () => {
+        if (!('serviceWorker' in navigator)) return false;
+        const reg = await navigator.serviceWorker.getRegistration();
+        return !!reg && !!reg.active;
+      },
+      null,
+      { timeout: 120000 },
+    );
+    await page.waitForTimeout(2000);
+
+    // Now go offline before opening any unsaved book.
+    online = false;
+    await context.setOffline(true);
 
     await page.goto('/');
     await page.waitForLoadState('domcontentloaded');

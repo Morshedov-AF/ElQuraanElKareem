@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchEdition, TAFSIR_EDITIONS, TRANSLATION_EDITIONS } from '../lib/tafsirFetch';
 import {
   ayahKey,
@@ -24,6 +24,8 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
   const [tafsir, setTafsir] = useState<string>('');
   const [translationLoading, setTranslationLoading] = useState(true);
   const [tafsirLoading, setTafsirLoading] = useState(true);
+  const translationTimedOutRef = useRef(false);
+  const tafsirTimedOutRef = useRef(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
   const [tafsirError, setTafsirError] = useState<string | null>(null);
   const [translationRetry, setTranslationRetry] = useState(0);
@@ -39,7 +41,9 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
   // Fetch the translation on its own, so a retry only re-runs this part.
   useEffect(() => {
     const controller = new AbortController();
+    translationTimedOutRef.current = false;
     const timeout = window.setTimeout(() => {
+      translationTimedOutRef.current = true;
       controller.abort();
     }, 15000);
 
@@ -48,7 +52,13 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
 
     fetchEdition(surah, ayah, translationEdition, controller.signal)
       .then((t) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          if (translationTimedOutRef.current) {
+            setTranslationError('انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.');
+            setTranslationLoading(false);
+          }
+          return;
+        }
         if (t.ok && t.text) {
           setTranslation(t.text);
           setTranslationError(null);
@@ -61,11 +71,17 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
         }
       })
       .catch(() => {
-        if (controller.signal.aborted) return;
-        setTranslationError('تعذّر جلب البيانات.');
+        if (controller.signal.aborted && !translationTimedOutRef.current) return;
+        setTranslationError(
+          translationTimedOutRef.current
+            ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.'
+            : 'تعذّر جلب البيانات.',
+        );
       })
       .finally(() => {
-        if (!controller.signal.aborted) setTranslationLoading(false);
+        if (translationTimedOutRef.current || !controller.signal.aborted) {
+          setTranslationLoading(false);
+        }
       });
 
     return () => {
@@ -77,7 +93,9 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
   // Fetch the tafsir on its own, so a retry only re-runs this part.
   useEffect(() => {
     const controller = new AbortController();
+    tafsirTimedOutRef.current = false;
     const timeout = window.setTimeout(() => {
+      tafsirTimedOutRef.current = true;
       controller.abort();
     }, 15000);
 
@@ -86,7 +104,13 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
 
     fetchEdition(surah, ayah, edition, controller.signal)
       .then((tf) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          if (tafsirTimedOutRef.current) {
+            setTafsirError('انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.');
+            setTafsirLoading(false);
+          }
+          return;
+        }
         if (tf.ok && tf.text) {
           setTafsir(tf.text);
           setTafsirError(null);
@@ -99,11 +123,17 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
         }
       })
       .catch(() => {
-        if (controller.signal.aborted) return;
-        setTafsirError('تعذّر جلب البيانات.');
+        if (controller.signal.aborted && !tafsirTimedOutRef.current) return;
+        setTafsirError(
+          tafsirTimedOutRef.current
+            ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.'
+            : 'تعذّر جلب البيانات.',
+        );
       })
       .finally(() => {
-        if (!controller.signal.aborted) setTafsirLoading(false);
+        if (tafsirTimedOutRef.current || !controller.signal.aborted) {
+          setTafsirLoading(false);
+        }
       });
 
     return () => {
