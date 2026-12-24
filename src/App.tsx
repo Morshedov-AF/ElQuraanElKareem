@@ -7,6 +7,7 @@ import type { SpecialPageId } from './data/reader-pages';
 import { normalizePath, useAppRouter } from './lib/router';
 import { usePrayerSettings } from './lib/prayerSettings';
 import { notificationsSupported, syncPrayerNotifications } from './lib/prayerNotifications';
+import { closeTopModal } from './lib/modalRegistry';
 import { hifzNotificationsSupported, syncHifzNotifications } from './lib/hifzNotifications';
 import { corpus, quran } from './lib/corpus';
 import { AVAILABLE_RECITERS, getRecitation, resolveRiwayahId } from './lib/reciters';
@@ -1008,11 +1009,16 @@ export default function App() {
     keep(
       CapacitorApp.addListener('backButton', () => {
         // Close any open modal before navigating or exiting.
-        const overlay = document.querySelector<HTMLElement>('.read-confirm-overlay');
-        if (overlay) {
-          overlay.click();
-          return;
+        const modalSelectors = ['.read-confirm-overlay', '.install-overlay'];
+        for (const selector of modalSelectors) {
+          const overlay = document.querySelector<HTMLElement>(selector);
+          if (overlay) {
+            overlay.click();
+            return;
+          }
         }
+        // Fallback: check the modal registry for programmatically tracked modals.
+        if (closeTopModal()) return;
         const current = normalizePath(window.location.pathname);
         if (current === '/prayer-times/settings') navigate('/prayer-times');
         else if (current === '/prayer-times') navigate('/');

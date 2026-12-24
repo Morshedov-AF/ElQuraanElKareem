@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon, DownloadIcon, IosShareIcon } from './Icons';
+import { registerModal } from '../lib/modalRegistry';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -64,7 +65,11 @@ export function InstallButton() {
       if (event.key === 'Escape') setShowNote(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const unregister = registerModal(() => setShowNote(false));
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      unregister();
+    };
   }, [showNote]);
 
   // Opened from the home screen: the app is already installed.

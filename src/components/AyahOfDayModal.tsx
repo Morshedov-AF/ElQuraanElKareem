@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { registerModal } from '../lib/modalRegistry';
 import { formatNumber } from '../lib/arabic';
 import { quran } from '../lib/corpus';
 import { CloseIcon } from './Icons';
@@ -51,6 +52,12 @@ export function AyahOfDayModal({
     }
     return { surah: quran.surahs[0], ayah: quran.surahs[0].ayahs[0] };
   }, []);
+
+  // Register this modal so the Android back button can close it.
+  useEffect(() => {
+    if (!open) return;
+    return registerModal(() => setOpen(false));
+  }, [open]);
 
   if (!open) return null;
 

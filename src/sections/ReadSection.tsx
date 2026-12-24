@@ -7,6 +7,7 @@ import khatmDua from '../data/khatm-dua.json';
 import { quran } from '../lib/corpus';
 import { buildSurahPages, firstAyahOnMushafPage, juzText, quarterText, surahAyahForGlobal } from '../lib/mushaf';
 import { FONT_SCALES, LINE_SPACING_SCALES } from '../lib/storage';
+import { registerModal } from '../lib/modalRegistry';
 import type { AyahRef } from '../lib/storage';
 import type { AudioPlayerApi } from '../hooks/useAudioPlayer';
 import { NOT_DOWNLOADED_MESSAGE } from '../hooks/useAudioPlayer';
@@ -503,7 +504,11 @@ export function ReadSection({
       if (event.key === 'Escape') closePrompt();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const unregister = registerModal(closePrompt);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      unregister();
+    };
   }, [pending]);
 
   // When automatic playback reaches a verse that is not saved, stop and ask.

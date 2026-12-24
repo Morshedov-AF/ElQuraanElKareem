@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { registerModal } from '../lib/modalRegistry';
 import { fetchEdition, TAFSIR_EDITIONS, TRANSLATION_EDITIONS } from '../lib/tafsirFetch';
 import {
   ayahKey,
@@ -20,6 +21,8 @@ const GENERAL_EDITIONS = TAFSIR_EDITIONS.filter((item) => item.group === 'genera
 const SHIA_EDITIONS = TAFSIR_EDITIONS.filter((item) => item.group === 'shia');
 
 export function AyahInfoModal({ surah, ayah, onClose }: Props) {
+  // Register this modal so the Android back button can close it.
+  useEffect(() => registerModal(onClose), [onClose]);
   const [translation, setTranslation] = useState<string>('');
   const [tafsir, setTafsir] = useState<string>('');
   const [translationLoading, setTranslationLoading] = useState(true);
