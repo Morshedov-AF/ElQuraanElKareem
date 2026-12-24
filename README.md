@@ -29,6 +29,7 @@ books/
     en-yusufali/{1..114,index}.jsonz
   mafatih/book.json
   nahj/book.json
+  version.json
 ```
 
 ## Push the files (one time)
@@ -48,7 +49,8 @@ git push -u origin main
 ## Update a book later
 
 1. Replace the changed files in `books/`.
-2. Commit and push:
+2. Change the `version` value in `books/version.json` (any new text, for example the date).
+3. Commit and push:
 
 ```bash
 git add .
@@ -56,5 +58,7 @@ git commit -m "Update books"
 git push
 ```
 
-Users keep their saved copy. To make the app fetch the new copy again, the
-saved copy must be removed on the device (clear site data or app data).
+When the app starts, it reads `books/version.json`. If the version is new, it
+removes the old saved books. The app then downloads fresh copies when a book
+is opened again. Users can also press «تحديث الكتب المحملة» in the «التنزيل»
+tab of «الإعدادات» to remove their saved copies at once.
