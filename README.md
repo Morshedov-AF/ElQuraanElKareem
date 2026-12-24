@@ -24,6 +24,9 @@ books/
     safi/{1..114,index}.jsonz
     jalalayn/{1..114,index}.jsonz
     muyassar/{1..114,index}.jsonz
+    en-sahih/{1..114,index}.jsonz
+    en-pickthall/{1..114,index}.jsonz
+    en-yusufali/{1..114,index}.jsonz
   mafatih/book.json
   nahj/book.json
 ```
