@@ -131,6 +131,18 @@ async function runSync(): Promise<HifzNotificationSyncResult> {
   }
 }
 
+/** Returns true when the exact-alarm permission is denied (Android 12+). */
+export async function checkHifzExactAlarmPermission(): Promise<boolean> {
+  if (!hifzNotificationsSupported()) return false;
+  try {
+    const setting = await LocalNotifications.checkExactNotificationSetting();
+    return setting.exact_alarm !== 'granted';
+  } catch (err) {
+    console.warn(err);
+    return false;
+  }
+}
+
 /** Opens the system settings page so the user can grant exact-alarm permission. */
 export async function requestExactAlarmPermission(): Promise<void> {
   try {

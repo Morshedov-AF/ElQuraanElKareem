@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
@@ -21,7 +21,7 @@ import {
 } from '../lib/prayerSettings';
 import type { DstMode, PrayerSettings } from '../lib/prayerSettings';
 import { exportPrayerSettingsFile, parsePrayerSettingsFile } from '../lib/prayerFiles';
-import { notificationsSupported, syncPrayerNotifications } from '../lib/prayerNotifications';
+import { checkExactAlarmPermission, notificationsSupported, requestExactAlarmPermission, syncPrayerNotifications } from '../lib/prayerNotifications';
 import { NumberField } from '../components/NumberField';
 import { useToast } from '../hooks/useToast';
 
@@ -83,10 +83,22 @@ export function PrayerSettingsView() {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [gpsBusy, setGpsBusy] = useState(false);
+  const [exactAlarmDenied, setExactAlarmDenied] = useState(false);
 
   const todayOffset = resolveOffset(settings, locationToday(settings));
   const systemZone = getSystemTimeZoneName();
   const nativeNotifications = notificationsSupported();
+
+  useEffect(() => {
+    if (!nativeNotifications) return;
+    let cancelled = false;
+    void checkExactAlarmPermission().then((denied) => {
+      if (!cancelled) setExactAlarmDenied(denied);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [nativeNotifications]);
 
   const setSettings = (
     updater: Partial<PrayerSettings> | ((current: PrayerSettings) => PrayerSettings),
@@ -186,6 +198,7 @@ export function PrayerSettingsView() {
     }));
     if (!nativeNotifications) return;
     const result = await syncPrayerNotifications();
+    setExactAlarmDenied(result.exactAlarmDenied ?? false);
     if (result.permissionDenied) {
       showToast('الإشعارات غير مسموحة. فعّل إذن الإشعارات من إعدادات التطبيق.');
     } else if (result.error) {
@@ -508,6 +521,18 @@ export function PrayerSettingsView() {
               <p className="pt-note">
                 تُجدول التذكيرات على أندرويد حسب الهوامش المختارة، وتُعاد جدولتها عند فتح التطبيق أو تغيّر التوقيت.
               </p>
+            )}
+            {nativeNotifications && exactAlarmDenied && (
+              <div className="pt-note" role="alert" style={{ color: '#b00020' }}>
+                <p>إذن «الإنذار الدقيق» غير مفعّل. قد تصل التذكيرات في وقت غير دقيق.</p>
+                <button
+                  type="button"
+                  className="pt-btn pt-btn-soft"
+                  onClick={() => void requestExactAlarmPermission()}
+                >
+                  فتح إعدادات النظام
+                </button>
+              </div>
             )}
             <ul className="pt-switch-list">
               {PRAYER_KEYS.map((key) => (
