@@ -956,6 +956,23 @@ export default function App() {
     };
   }, []);
 
+  // On a fresh start (new process, e.g. after a device reboot) the OS may have
+  // dropped scheduled reminders, so resync them once per process launch.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let fresh = false;
+    try {
+      fresh = sessionStorage.getItem('sakina-notif-fresh-start') !== '1';
+      if (fresh) sessionStorage.setItem('sakina-notif-fresh-start', '1');
+    } catch (err) {
+      console.warn(err);
+      fresh = true;
+    }
+    if (!fresh) return;
+    if (notificationsSupported()) void syncPrayerNotifications();
+    if (hifzNotificationsSupported()) void syncHifzNotifications();
+  }, []);
+
   // Re-sync notifications when the app returns to the foreground (e.g. after
   // a reboot or being killed by the OS), and check exact-alarm permission.
   useEffect(() => {
