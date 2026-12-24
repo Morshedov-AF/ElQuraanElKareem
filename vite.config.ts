@@ -40,7 +40,14 @@ export default defineConfig({
   preview: {
     host: '0.0.0.0',
     port: 3000,
-    // The preview runs behind the chat's preview proxy, which sends its own host name.
-    allowedHosts: true,
+    // Allowed hosts for the preview server. Restrict to known hosts instead of
+    // allowing all, to prevent host-header attacks on deployed previews.
+    allowedHosts: [
+      'localhost',
+      '127.0.0.1',
+      'quran-app-i1ypl5.freebuff.site',
+      'quran-app-i1ypl5-preview.freebuff.site',
+      '.agent37.app',
+    ],
   },
 });
