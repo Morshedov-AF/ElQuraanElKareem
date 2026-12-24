@@ -1,7 +1,7 @@
 // Import and export of PrayerMethods.json and the yearly CSV file.
 // Web uses a normal download; Android writes a cache file and opens the share sheet.
 import { Capacitor } from '@capacitor/core';
-import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { PRAYER_KEYS } from './prayerTimes';
 import { computeSettingsDay, sanitizePrayerSettings } from './prayerSettings';
@@ -17,23 +17,35 @@ async function deliverFile(
   content: string,
   mimeType: string,
   title: string,
+  useBase64: boolean = false,
 ): Promise<FileDeliveryResult> {
   if (isNative()) {
-    // Write as base64 (raw bytes) so the UTF-8 BOM in CSV content is preserved.
-    // The Filesystem UTF8 encoding path may strip the BOM, which breaks Excel's
-    // encoding detection for Arabic text.
-    const encoder = new TextEncoder();
-    const bytes = encoder.encode(content);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
+    let written;
+    if (useBase64) {
+      // Write as base64 (raw bytes) so the UTF-8 BOM in CSV content is preserved.
+      // The Filesystem UTF8 encoding path may strip the BOM, which breaks Excel's
+      // encoding detection for Arabic text.
+      const encoder = new TextEncoder();
+      const bytes = encoder.encode(content);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      const base64 = btoa(binary);
+      written = await Filesystem.writeFile({
+        path: filename,
+        data: base64,
+        directory: Directory.Cache,
+      });
+    } else {
+      // JSON and other text files stay clean: write as UTF-8 text, no BOM.
+      written = await Filesystem.writeFile({
+        path: filename,
+        data: content,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+      });
     }
-    const base64 = btoa(binary);
-    const written = await Filesystem.writeFile({
-      path: filename,
-      data: base64,
-      directory: Directory.Cache,
-    });
     const uri =
       written.uri ||
       (await Filesystem.getUri({ path: filename, directory: Directory.Cache })).uri;
@@ -141,5 +153,6 @@ export function exportYearCsv(settings: PrayerSettings, year: number): Promise<F
     buildYearCsv(settings, year),
     'text/csv;charset=utf-8',
     `أوقات الصلاة ${year}`,
+    true,
   );
 }
