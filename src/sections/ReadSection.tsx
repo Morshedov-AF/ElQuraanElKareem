@@ -330,6 +330,28 @@ export function ReadSection({
   const handleShareImage = async (ayah: RawAyah) => {
     try {
       const blob = await renderAyahImage(ayah.text, surah.name, ayah.n);
+      // On native (Android) the WebView often does not support sharing files
+      // through the Web Share API, so use the Capacitor Share plugin instead.
+      if (Capacitor.isNativePlatform()) {
+        const { Directory, Filesystem } = await import('@capacitor/filesystem');
+        const { Share } = await import('@capacitor/share');
+        const buffer = await blob.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        const base64 = btoa(binary);
+        const written = await Filesystem.writeFile({
+          path: 'ayah.png',
+          data: base64,
+          directory: Directory.Cache,
+        });
+        const uri =
+          written.uri ||
+          (await Filesystem.getUri({ path: 'ayah.png', directory: Directory.Cache })).uri;
+        await Share.share({ title: `${surah.name} — الآية ${ayah.n}`, files: [uri] });
+        showNotice('تمت مشاركة الصورة');
+        return;
+      }
       const file = new File([blob], 'ayah.png', { type: 'image/png' });
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: `${surah.name} — الآية ${ayah.n}` });
