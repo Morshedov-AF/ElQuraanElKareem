@@ -303,7 +303,7 @@ export function loadRiwayahId(): string | null {
   return typeof parsed === 'string' ? parsed : null;
 }
 
-export function saveRiwayahId(id: string) {
+export function saveRiwayahId(id: string | null) {
   writeJson(RIWAYAH_KEY, id);
 }
 
