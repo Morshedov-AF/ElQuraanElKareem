@@ -953,6 +953,29 @@ export default function App() {
     };
   }, []);
 
+  // Re-sync notifications when the app returns to the foreground (e.g. after
+  // a reboot or being killed by the OS), and check exact-alarm permission.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let disposed = false;
+    const handle = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) return;
+      if (notificationsSupported()) {
+        void syncPrayerNotifications();
+      }
+      if (hifzNotificationsSupported()) {
+        void syncHifzNotifications();
+      }
+    });
+    void handle.then((h) => {
+      if (disposed) void h.remove();
+    });
+    return () => {
+      disposed = true;
+      void handle.then((h) => h.remove());
+    };
+  }, []);
+
   // Android hardware back button and incoming links.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;

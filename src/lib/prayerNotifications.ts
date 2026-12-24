@@ -12,6 +12,7 @@ export interface NotificationSyncResult {
   supported: boolean;
   scheduled: number;
   permissionDenied?: boolean;
+  exactAlarmDenied?: boolean;
   error?: boolean;
 }
 
@@ -86,6 +87,19 @@ async function runSync(): Promise<NotificationSyncResult> {
       return { supported: true, scheduled: 0, permissionDenied: true };
     }
 
+    // Check exact-alarm permission (Android 12+). If denied, notifications
+    // still fire but not at the exact time; inform the caller so the UI can
+    // prompt the user to grant it in system settings.
+    let exactAlarmDenied = false;
+    try {
+      const exactSetting = await LocalNotifications.checkExactNotificationSetting();
+      if (exactSetting.exact_alarm !== 'granted') {
+        exactAlarmDenied = true;
+      }
+    } catch {
+      // Older Android versions or plugin mismatch; assume granted.
+    }
+
     await ensureChannel();
 
     const now = Date.now();
@@ -121,8 +135,17 @@ async function runSync(): Promise<NotificationSyncResult> {
     if (notifications.length > 0) {
       await LocalNotifications.schedule({ notifications });
     }
-    return { supported: true, scheduled: notifications.length };
+    return { supported: true, scheduled: notifications.length, exactAlarmDenied };
   } catch {
     return { supported: true, scheduled: 0, error: true };
+  }
+}
+
+/** Opens the system settings page so the user can grant exact-alarm permission. */
+export async function requestExactAlarmPermission(): Promise<void> {
+  try {
+    await LocalNotifications.changeExactNotificationSetting();
+  } catch {
+    // Ignore; the user may have cancelled or the platform may not support it.
   }
 }
