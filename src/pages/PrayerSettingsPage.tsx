@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { Geolocation } from '@capacitor/geolocation';
 import {
   CALCULATION_METHODS,
@@ -97,6 +98,26 @@ export function PrayerSettingsView() {
     });
     return () => {
       cancelled = true;
+    };
+  }, [nativeNotifications]);
+
+  // Re-check exact-alarm permission when the app returns to the foreground,
+  // so the notice disappears once the user grants it in system settings.
+  useEffect(() => {
+    if (!nativeNotifications || !Capacitor.isNativePlatform()) return;
+    let disposed = false;
+    const handle = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) return;
+      void checkExactAlarmPermission().then((denied) => {
+        if (!disposed) setExactAlarmDenied(denied);
+      });
+    });
+    void handle.then((h) => {
+      if (disposed) void h.remove();
+    });
+    return () => {
+      disposed = true;
+      void handle.then((h) => h.remove());
     };
   }, [nativeNotifications]);
 
@@ -528,7 +549,13 @@ export function PrayerSettingsView() {
                 <button
                   type="button"
                   className="pt-btn pt-btn-soft"
-                  onClick={() => void requestExactAlarmPermission()}
+                  onClick={() =>
+                    void (async () => {
+                      await requestExactAlarmPermission();
+                      const denied = await checkExactAlarmPermission();
+                      setExactAlarmDenied(denied);
+                    })()
+                  }
                 >
                   فتح إعدادات النظام
                 </button>
