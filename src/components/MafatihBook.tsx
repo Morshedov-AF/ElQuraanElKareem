@@ -37,7 +37,8 @@ export function MafatihBook({
       const raw = localStorage.getItem(`sakina:mafatih:bookmarks:${source}`);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed.filter((n) => Number.isInteger(n)) : [];
-    } catch {
+    } catch (err) {
+      console.warn(err);
       return [];
     }
   });
@@ -46,7 +47,8 @@ export function MafatihBook({
       const raw = localStorage.getItem(`sakina:mafatih:notes:${source}`);
       const parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch {
+    } catch (err) {
+      console.warn(err);
       return {};
     }
   });
@@ -81,7 +83,8 @@ export function MafatihBook({
   useEffect(() => {
     try {
       localStorage.setItem(`sakina:mafatih:bookmarks:${source}`, JSON.stringify(bookmarks));
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore storage failures.
     }
   }, [bookmarks, source]);
@@ -89,7 +92,8 @@ export function MafatihBook({
   useEffect(() => {
     try {
       localStorage.setItem(`sakina:mafatih:notes:${source}`, JSON.stringify(notes));
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore storage failures.
     }
   }, [notes, source]);
@@ -97,7 +101,8 @@ export function MafatihBook({
   useEffect(() => {
     try {
       localStorage.setItem(`sakina:mafatih:font-size:${source}`, String(fontSize));
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore storage failures.
     }
   }, [fontSize, source]);
@@ -117,7 +122,8 @@ export function MafatihBook({
         } else {
           pendingPage = Number(parsed);
         }
-      } catch {
+      } catch (err) {
+        console.warn(err);
         pendingPage = Number(rawPending);
       }
     }
@@ -127,7 +133,8 @@ export function MafatihBook({
       if (pendingTerm) setHighlight(pendingTerm);
       try {
         localStorage.removeItem(`sakina:mafatih:open:${source}`);
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore storage failures.
       }
       return;
@@ -175,7 +182,8 @@ export function MafatihBook({
     setPageInput(String(target));
     try {
       localStorage.setItem(`sakina:mafatih:last-page:${source}`, String(target));
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore storage failures; navigation still works.
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -427,7 +435,8 @@ export function MafatihBook({
                 } else if (navigator.clipboard) {
                   await navigator.clipboard.writeText(text);
                 }
-              } catch {
+              } catch (err) {
+                console.warn(err);
                 // Ignore share or clipboard failures.
               }
             }}

@@ -65,7 +65,8 @@ export function StatsSection({
       showToast(
         result === 'shared' ? 'تم تجهيز تقرير الكلمة PDF' : 'تم تنزيل تقرير الكلمة PDF',
       );
-    } catch {
+    } catch (err) {
+      console.warn(err);
       showToast('تعذّر تصدير التقرير');
     } finally {
       setExportingPdf(false);

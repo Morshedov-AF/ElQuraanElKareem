@@ -82,7 +82,8 @@ export function InstallButton() {
       try {
         await promptEvent.prompt();
         await promptEvent.userChoice;
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // The browser can refuse to show the prompt again.
       }
       return;

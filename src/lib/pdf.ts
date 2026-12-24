@@ -27,7 +27,8 @@ export async function ensureIslamicFonts(): Promise<void> {
   try {
     await Promise.all(requests.map((font) => document.fonts.load(font, sample)));
     await document.fonts.ready;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // If font loading fails, canvas falls back to the system serif font.
   }
 }

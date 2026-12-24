@@ -252,7 +252,8 @@ export function loadDownloads(): DownloadItem[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(isDownloadItem).sort((a, b) => b.createdAt - a.createdAt);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return [];
   }
 }
@@ -260,7 +261,8 @@ export function loadDownloads(): DownloadItem[] {
 function saveDownloads(items: DownloadItem[]) {
   try {
     window.localStorage.setItem(DOWNLOADS_KEY, JSON.stringify(items));
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // The list is only metadata; the audio files still work when storage fails.
   }
 }
@@ -521,7 +523,8 @@ export async function deleteDownload(item: DownloadItem): Promise<DownloadItem[]
       await Promise.all(
         filesFromUrls(item.urls).map((file) => removeAudioFile(handle, item.reciterId, file.surah, file.ayah)),
       );
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // The folder is not reachable now; the list entry is removed and the files stay on the device.
     }
     return remaining;

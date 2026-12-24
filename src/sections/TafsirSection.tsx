@@ -233,7 +233,8 @@ function TafsirBookPanel({ edition, title, author, active = true }: TafsirBookDe
         }
         if (cancelled) return;
         setSearchResults(filterTexts(texts));
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore.
       } finally {
         if (!cancelled) setSearching(false);
@@ -391,7 +392,8 @@ function MultiTafsirSearch({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: n
         );
         if (cancelled) return;
         setResults(all.flat());
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore.
       } finally {
         if (!cancelled) setSearching(false);

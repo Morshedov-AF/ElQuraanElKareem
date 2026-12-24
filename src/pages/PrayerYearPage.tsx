@@ -66,7 +66,8 @@ export function PrayerYearView() {
       showToast(
         result === 'shared' ? 'تم تجهيز ملف أوقات السنة PDF' : 'تم تنزيل ملف أوقات السنة PDF',
       );
-    } catch {
+    } catch (err) {
+      console.warn(err);
       showToast('تعذّر تصدير أوقات السنة PDF');
     } finally {
       setExportingPdf(false);
@@ -78,7 +79,8 @@ export function PrayerYearView() {
     try {
       const result = await exportYearCsv(settings, year);
       showToast(result === 'shared' ? 'تم تجهيز ملف أوقات السنة' : 'تم تنزيل ملف أوقات السنة');
-    } catch {
+    } catch (err) {
+      console.warn(err);
       showToast('تعذّر تصدير أوقات السنة');
     } finally {
       setExportingCsv(false);

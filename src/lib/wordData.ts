@@ -17,7 +17,8 @@ export function loadCachedWords(surah: number): Record<number, WordInfo[]> | nul
     const raw = localStorage.getItem(cacheKey(surah));
     if (!raw) return null;
     return JSON.parse(raw);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -25,7 +26,8 @@ export function loadCachedWords(surah: number): Record<number, WordInfo[]> | nul
 export function saveCachedWords(surah: number, data: Record<number, WordInfo[]>): void {
   try {
     localStorage.setItem(cacheKey(surah), JSON.stringify(data));
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // ignore quota errors
   }
 }

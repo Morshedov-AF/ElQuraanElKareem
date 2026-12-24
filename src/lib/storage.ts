@@ -58,7 +58,8 @@ function readJson(key: string): unknown {
   try {
     const raw = window.localStorage.getItem(key);
     return raw ? JSON.parse(raw) : null;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Storage can be unavailable in private mode, or hold invalid JSON.
     return null;
   }
@@ -67,7 +68,8 @@ function readJson(key: string): unknown {
 function writeJson(key: string, value: unknown) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore storage failures; the app still works for this session.
   }
   touchLocalData();
@@ -83,7 +85,8 @@ export function touchLocalData() {
   if (suppressLocalTouch) return;
   try {
     window.localStorage.setItem(LOCAL_UPDATED_KEY, new Date().toISOString());
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore storage failures.
   }
 }

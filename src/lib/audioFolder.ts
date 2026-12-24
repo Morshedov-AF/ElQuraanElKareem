@@ -52,7 +52,8 @@ async function handleKey(mode: IDBTransactionMode, action: (store: IDBObjectStor
       tx.oncomplete = () => db.close();
       tx.onabort = () => db.close();
     });
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return undefined;
   }
 }
@@ -128,7 +129,8 @@ export async function audioFileExists(
     const file = await dir.getFileHandle(audioFileName(surah, ayah));
     const data = await file.getFile();
     return data.size > 0;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return false;
   }
 }
@@ -161,7 +163,8 @@ export async function readAudioFile(
     const file = await dir.getFileHandle(audioFileName(surah, ayah));
     const data = await file.getFile();
     return data.size > 0 ? data : null;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -175,7 +178,8 @@ export async function removeAudioFile(
   try {
     const dir = await reciterDirectory(handle, reciterId, false);
     await dir.removeEntry(audioFileName(surah, ayah));
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // The file is already gone.
   }
 }

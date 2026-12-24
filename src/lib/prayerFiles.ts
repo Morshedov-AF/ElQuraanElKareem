@@ -85,7 +85,8 @@ export function parsePrayerSettingsFile(text: string): PrayerSettings {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     throw new Error('INVALID_FILE');
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {

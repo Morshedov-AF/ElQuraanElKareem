@@ -133,7 +133,8 @@ export function SettingsSection({
   const [highContrast, setHighContrast] = useState<boolean>(() => {
     try {
       return localStorage.getItem('sakina:high-contrast') === '1';
-    } catch {
+    } catch (err) {
+      console.warn(err);
       return false;
     }
   });
@@ -142,7 +143,8 @@ export function SettingsSection({
     else delete document.documentElement.dataset.contrast;
     try {
       localStorage.setItem('sakina:high-contrast', highContrast ? '1' : '0');
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore storage failures.
     }
   }, [highContrast]);
@@ -150,7 +152,8 @@ export function SettingsSection({
   const [tajweedColors, setTajweedColors] = useState<boolean>(() => {
     try {
       return localStorage.getItem('sakina:tajweed') === '1';
-    } catch {
+    } catch (err) {
+      console.warn(err);
       return false;
     }
   });
@@ -159,7 +162,8 @@ export function SettingsSection({
       const next = !v;
       try {
         localStorage.setItem('sakina:tajweed', next ? '1' : '0');
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore storage failures.
       }
       window.dispatchEvent(new Event('sakina:tajweed-changed'));
@@ -396,7 +400,8 @@ export function SettingsSection({
       await refreshSavedBooks();
       setBooksStatus('تم حذف النسخ المحفوظة. سيتم تنزيل النسخ الجديدة عند فتح الكتاب.');
       window.setTimeout(() => window.location.reload(), 600);
-    } catch {
+    } catch (err) {
+      console.warn(err);
       setBooksStatus('تعذّر تحديث الكتب المحملة.');
       setBooksBusy(false);
     }
@@ -586,7 +591,8 @@ export function SettingsSection({
               try {
                 const raw = localStorage.getItem('sakina:khatm:history');
                 if (raw) history = JSON.parse(raw) || {};
-              } catch {
+              } catch (err) {
+                console.warn(err);
                 history = {};
               }
               const days: { date: string; pages: number }[] = [];

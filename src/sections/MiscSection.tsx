@@ -535,7 +535,8 @@ export function MiscSection({ active }: { active: boolean }) {
           `sakina:mafatih:open:${result.source}`,
           JSON.stringify({ page: result.page, term: crossQuery.trim() }),
         );
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore storage failures.
       }
       switchTab(result.source === 'mafatih' ? 'mafatih' : 'nahj');

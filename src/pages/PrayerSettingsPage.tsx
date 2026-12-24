@@ -138,7 +138,8 @@ export function PrayerSettingsView() {
         city: 'موقع GPS',
       }));
       showToast('تم تحديث الموقع عبر GPS');
-    } catch {
+    } catch (err) {
+      console.warn(err);
       showToast('تعذّر تحديد الموقع. تحقّق من إذن الموقع.');
     } finally {
       setGpsBusy(false);
@@ -152,7 +153,8 @@ export function PrayerSettingsView() {
       showToast(
         result === 'shared' ? 'تم تجهيز ملف PrayerMethods.json' : 'تم تنزيل PrayerMethods.json',
       );
-    } catch {
+    } catch (err) {
+      console.warn(err);
       showToast('تعذّر تصدير الإعدادات');
     } finally {
       setExporting(false);
@@ -169,7 +171,8 @@ export function PrayerSettingsView() {
       const imported = parsePrayerSettingsFile(text);
       replacePrayerSettings(imported);
       showToast('تم استيراد الإعدادات بنجاح');
-    } catch {
+    } catch (err) {
+      console.warn(err);
       showToast('ملف غير صالح. اختر ملف PrayerMethods.json');
     } finally {
       setImporting(false);

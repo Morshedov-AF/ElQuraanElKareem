@@ -14,7 +14,8 @@ function todayKey(): string {
 function wasReadToday(): boolean {
   try {
     return window.localStorage.getItem(SEEN_KEY) === todayKey();
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return false;
   }
 }
@@ -22,7 +23,8 @@ function wasReadToday(): boolean {
 function markReadToday() {
   try {
     window.localStorage.setItem(SEEN_KEY, todayKey());
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Storage can be unavailable in private mode; ignore it.
   }
 }

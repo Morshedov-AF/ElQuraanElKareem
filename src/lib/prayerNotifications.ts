@@ -60,7 +60,8 @@ async function ensureChannel() {
       visibility: 1,
       vibration: true,
     });
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // The channel may already exist.
   }
 }
@@ -96,7 +97,8 @@ async function runSync(): Promise<NotificationSyncResult> {
       if (exactSetting.exact_alarm !== 'granted') {
         exactAlarmDenied = true;
       }
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Older Android versions or plugin mismatch; assume granted.
     }
 
@@ -136,7 +138,8 @@ async function runSync(): Promise<NotificationSyncResult> {
       await LocalNotifications.schedule({ notifications });
     }
     return { supported: true, scheduled: notifications.length, exactAlarmDenied };
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return { supported: true, scheduled: 0, error: true };
   }
 }
@@ -145,7 +148,8 @@ async function runSync(): Promise<NotificationSyncResult> {
 export async function requestExactAlarmPermission(): Promise<void> {
   try {
     await LocalNotifications.changeExactNotificationSetting();
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore; the user may have cancelled or the platform may not support it.
   }
 }

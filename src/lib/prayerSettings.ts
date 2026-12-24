@@ -206,7 +206,8 @@ function parseJson(raw: string | null): unknown {
   if (!raw) return null;
   try {
     return JSON.parse(raw) as unknown;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -214,7 +215,8 @@ function parseJson(raw: string | null): unknown {
 function readWebRaw(): string | null {
   try {
     return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -229,7 +231,8 @@ function persistSettings(settings: PrayerSettings) {
   } else {
     try {
       window.localStorage.setItem(STORAGE_KEY, raw);
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Storage can be full or blocked; the store still works for this session.
     }
   }
@@ -242,7 +245,8 @@ export async function initPrayerSettings(): Promise<void> {
   if (isNative()) {
     try {
       raw = (await Preferences.get({ key: STORAGE_KEY })).value;
-    } catch {
+    } catch (err) {
+      console.warn(err);
       raw = null;
     }
   } else {
@@ -332,7 +336,8 @@ export function resolveOffset(settings: PrayerSettings, date: DateParts): Offset
 export function getSystemTimeZoneName(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'توقيت الجهاز';
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return 'توقيت الجهاز';
   }
 }

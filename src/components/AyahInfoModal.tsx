@@ -160,7 +160,8 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
     setTranslationEdition(id);
     try {
       localStorage.setItem('tafsir-translation-edition', id);
-    } catch {
+    } catch (err) {
+      console.warn(err);
       /* ignore */
     }
   };

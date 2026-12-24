@@ -212,7 +212,8 @@ async function copyToClipboard(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Use the older copy method below.
   }
   const textarea = document.createElement('textarea');
@@ -225,7 +226,8 @@ async function copyToClipboard(text: string): Promise<boolean> {
   let copied = false;
   try {
     copied = document.execCommand('copy');
-  } catch {
+  } catch (err) {
+    console.warn(err);
     copied = false;
   }
   textarea.remove();
@@ -239,7 +241,8 @@ async function shareAyah(ayah: RawAyah, surahName: string): Promise<'shared' | '
   try {
     window.open(url, '_blank');
     return 'shared';
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return (await copyToClipboard(text)) ? 'copied' : 'failed';
   }
 }
@@ -283,7 +286,8 @@ export function ReadSection({
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(() => {
     try {
       return localStorage.getItem('sakina:tajweed') === '1';
-    } catch {
+    } catch (err) {
+      console.warn(err);
       return false;
     }
   });
@@ -291,7 +295,8 @@ export function ReadSection({
     const handler = () => {
       try {
         setTajweedEnabled(localStorage.getItem('sakina:tajweed') === '1');
-      } catch {
+      } catch (err) {
+        console.warn(err);
         setTajweedEnabled(false);
       }
     };
@@ -551,7 +556,8 @@ export function ReadSection({
     if (index < 0) return;
     try {
       window.getSelection()?.removeAllRanges();
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // ignore
     }
     setHighlightedAyah(n);

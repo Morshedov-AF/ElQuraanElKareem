@@ -111,7 +111,8 @@ export function useAudioPlayer(
       if (saved.surah === surahNumber && typeof saved.index === 'number') {
         return { index: saved.index, time: typeof saved.time === 'number' ? saved.time : 0 };
       }
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore a broken saved position.
     }
     return { index: 0, time: 0 };
@@ -131,7 +132,8 @@ export function useAudioPlayer(
         const v = Number(raw);
         if (Number.isFinite(v)) return v;
       }
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore.
     }
     return 1;
@@ -157,7 +159,8 @@ export function useAudioPlayer(
         const v = Number(raw);
         if (Number.isFinite(v)) return Math.min(1, Math.max(0, v));
       }
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore.
     }
     return 1;
@@ -165,7 +168,8 @@ export function useAudioPlayer(
   const [muted, setMuted] = useState(() => {
     try {
       return window.localStorage.getItem('sakina:muted') === '1';
-    } catch {
+    } catch (err) {
+      console.warn(err);
       return false;
     }
   });
@@ -317,7 +321,8 @@ export function useAudioPlayer(
             if (urls.fallback && (await cache.match(urls.fallback, { ignoreVary: true }))) {
               return { url: urls.fallback };
             }
-          } catch {
+          } catch (err) {
+            console.warn(err);
             // Fall through to the checks below.
           }
           if (policy === 'offline') {
@@ -398,7 +403,8 @@ export function useAudioPlayer(
       } else {
         try {
           audio.currentTime = 0;
-        } catch {
+        } catch (err) {
+          console.warn(err);
           // The media may not be seekable yet; play() will start it.
         }
       }
@@ -435,7 +441,8 @@ export function useAudioPlayer(
         const t = Math.min(pendingSeekRef.current, audio.duration);
         try {
           audio.currentTime = t;
-        } catch {
+        } catch (err) {
+          console.warn(err);
           // Ignore.
         }
         setCurrentTime(t);
@@ -539,7 +546,8 @@ export function useAudioPlayer(
   useEffect(() => {
     try {
       window.localStorage.setItem('sakina:rate', String(rate));
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore.
     }
   }, [rate]);
@@ -549,7 +557,8 @@ export function useAudioPlayer(
     try {
       window.localStorage.setItem('sakina:volume', String(volume));
       window.localStorage.setItem('sakina:muted', muted ? '1' : '0');
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore.
     }
     const audio = audioRef.current;
@@ -564,7 +573,8 @@ export function useAudioPlayer(
     if (!hasStarted) return;
     try {
       window.localStorage.setItem('sakina:audio', JSON.stringify({ surah: surahNumber, index, time: currentTime }));
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore.
     }
   }, [hasStarted, surahNumber, index]);
@@ -578,7 +588,8 @@ export function useAudioPlayer(
           'sakina:audio',
           JSON.stringify({ surah: surahNumber, index: indexRef.current, time: audioRef.current?.currentTime ?? 0 }),
         );
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore.
       }
     };
@@ -800,7 +811,8 @@ export function useAudioPlayer(
           artist: reciter.name,
           album: 'القرآن الكريم',
         });
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore unsupported metadata.
       }
     }
@@ -808,7 +820,8 @@ export function useAudioPlayer(
     const safe = (fn: (details?: MediaSessionActionDetails) => void) => (details?: MediaSessionActionDetails) => {
       try {
         fn(details);
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore.
       }
     };
@@ -841,7 +854,8 @@ export function useAudioPlayer(
       }));
       ms.setActionHandler('seekbackward', safe(() => seek(Math.max(0, (audioRef.current?.currentTime ?? 0) - 10))));
       ms.setActionHandler('seekforward', safe(() => seek(Math.min(playerDuration(), (audioRef.current?.currentTime ?? 0) + 10))));
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Some handlers may be unsupported.
     }
     if (hasStarted && audioRef.current) {
@@ -851,7 +865,8 @@ export function useAudioPlayer(
           playbackRate: rateRef.current,
           position: audioRef.current.currentTime || 0,
         });
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore.
       }
     }

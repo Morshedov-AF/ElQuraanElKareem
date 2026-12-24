@@ -52,7 +52,8 @@ export function tajweedHtml(text: string): string {
     const spans = engine.analyze(text);
     const html = toHtml(text, spans, rules as any);
     result = sanitizeTajweedHtml(html, text);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     result = escapeHtml(text);
   }
   cache.set(text, result);

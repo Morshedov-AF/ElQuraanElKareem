@@ -108,7 +108,8 @@ async function readNative(relPath: string): Promise<ArrayBuffer | null> {
     if (typeof result.data !== 'string') return null;
     const bytes = base64ToBytes(result.data);
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -121,7 +122,8 @@ async function writeNative(relPath: string, buffer: ArrayBuffer): Promise<void> 
       directory: Directory.Data,
       recursive: true,
     });
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Saving is best effort; the file still works for this session.
   }
 }
@@ -133,7 +135,8 @@ async function readWeb(url: string): Promise<ArrayBuffer | null> {
     const response = await cache.match(url);
     if (!response) return null;
     return await response.arrayBuffer();
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -146,7 +149,8 @@ async function writeWeb(url: string, buffer: ArrayBuffer): Promise<void> {
       url,
       new Response(buffer, { headers: { 'Content-Type': 'application/octet-stream' } }),
     );
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Saving is best effort; the file still works for this session.
   }
 }
@@ -159,7 +163,8 @@ async function readSaved(relPath: string): Promise<ArrayBuffer | null> {
   try {
     await verifyBookFile(relPath, buffer);
     return buffer;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -190,7 +195,8 @@ async function fetchFromNetwork(relPath: string, signal?: AbortSignal): Promise<
       const buffer = await response.arrayBuffer();
       try {
         await verifyBookFile(relPath, buffer);
-      } catch {
+      } catch (err) {
+        console.warn(err);
         lastInvalid = true;
         continue;
       }
@@ -313,14 +319,16 @@ async function clearSavedBooks(): Promise<void> {
   for (const reset of cacheResets) {
     try {
       reset();
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore a reset failure; the storage is still cleared below.
     }
   }
   if (isNative()) {
     try {
       await Filesystem.rmdir({ path: NATIVE_DIR, directory: Directory.Data, recursive: true });
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // No saved books yet.
     }
     return;
@@ -328,7 +336,8 @@ async function clearSavedBooks(): Promise<void> {
   if (typeof caches === 'undefined') return;
   try {
     await caches.delete(WEB_CACHE);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore cache failures.
   }
 }
@@ -337,7 +346,8 @@ function readSavedVersion(): string | null {
   try {
     if (typeof localStorage === 'undefined') return null;
     return localStorage.getItem(VERSION_STORAGE_KEY);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -345,7 +355,8 @@ function readSavedVersion(): string | null {
 function saveVersion(version: string): void {
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(VERSION_STORAGE_KEY, version);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore storage failures.
   }
 }
@@ -358,7 +369,8 @@ function readRefreshedSet(): Set<string> {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return new Set();
     return new Set(parsed.filter((v): v is string => typeof v === 'string'));
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return new Set();
   }
 }
@@ -367,7 +379,8 @@ function writeRefreshedSet(set: Set<string>): void {
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(REFRESHED_STORAGE_KEY, JSON.stringify([...set]));
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore storage failures.
   }
 }
@@ -414,7 +427,8 @@ export async function checkBooksVersion(signal?: AbortSignal): Promise<boolean> 
   let remote: string | null = null;
   try {
     remote = await fetchRemoteVersion(signal);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return false;
   }
   if (!remote) return false;
@@ -429,14 +443,16 @@ export async function checkBooksVersion(signal?: AbortSignal): Promise<boolean> 
   for (const reset of cacheResets) {
     try {
       reset();
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore a reset failure.
     }
   }
   saveVersion(remote);
   try {
     if (typeof localStorage !== 'undefined') localStorage.removeItem(REFRESHED_STORAGE_KEY);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore storage failures.
   }
   return true;
@@ -453,7 +469,8 @@ export async function refreshSavedBooks(): Promise<void> {
       localStorage.removeItem(VERSION_STORAGE_KEY);
       localStorage.removeItem(REFRESHED_STORAGE_KEY);
     }
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore storage failures.
   }
 }

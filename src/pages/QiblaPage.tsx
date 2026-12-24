@@ -34,7 +34,8 @@ export function QiblaPage() {
         setPermission('granted');
         try {
           localStorage.setItem('sakina:qibla:last', JSON.stringify({ lat: latitude, lon: longitude }));
-        } catch {
+        } catch (err) {
+          console.warn(err);
           // Ignore storage failures.
         }
       },
@@ -52,7 +53,8 @@ export function QiblaPage() {
               return;
             }
           }
-        } catch {
+        } catch (err) {
+          console.warn(err);
           // Ignore storage failures.
         }
         setError('تعذّر الحصول على الموقع. فعّل خدمات الموقع.');

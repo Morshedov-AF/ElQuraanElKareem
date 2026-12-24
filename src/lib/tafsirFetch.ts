@@ -126,7 +126,8 @@ export async function fetchTafsirIndex(
     const data = json as { surah: number; text: string }[];
     tafsirIndexCache.set(folder, data);
     return data;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }

@@ -62,7 +62,8 @@ export function PrayerTimesView() {
       showToast(
         result === 'shared' ? 'تم تجهيز ملف أوقات السنة' : 'تم تنزيل ملف أوقات السنة',
       );
-    } catch {
+    } catch (err) {
+      console.warn(err);
       showToast('تعذّر تصدير أوقات السنة');
     } finally {
       setExporting(false);
@@ -76,7 +77,8 @@ export function PrayerTimesView() {
       showToast(
         result === 'shared' ? 'تم تجهيز ملف أوقات السنة PDF' : 'تم تنزيل ملف أوقات السنة PDF',
       );
-    } catch {
+    } catch (err) {
+      console.warn(err);
       showToast('تعذّر تصدير أوقات السنة PDF');
     } finally {
       setExportingPdf(false);

@@ -8,7 +8,8 @@ export function loadLang(): Lang {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw === 'en' ? 'en' : 'ar';
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return 'ar';
   }
 }
@@ -16,7 +17,8 @@ export function loadLang(): Lang {
 export function saveLang(lang: Lang) {
   try {
     localStorage.setItem(STORAGE_KEY, lang);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore storage failures.
   }
 }

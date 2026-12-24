@@ -106,7 +106,8 @@ function writeLocalUpdated(value: string) {
 function readDirect(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     return null;
   }
 }
@@ -114,7 +115,8 @@ function readDirect(key: string): string | null {
 function writeDirect(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore storage failures.
   }
 }
@@ -129,7 +131,8 @@ function saveTajweed(enabled: boolean) {
     .then((m: any) => {
       try {
         m.touchLocalData?.();
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore.
       }
     })
@@ -138,7 +141,8 @@ function saveTajweed(enabled: boolean) {
     });
   try {
     window.dispatchEvent(new Event('sakina:tajweed-changed'));
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore missing window in non-browser environments.
   }
 }
@@ -153,7 +157,8 @@ function saveHighContrast(enabled: boolean) {
     .then((m: any) => {
       try {
         m.touchLocalData?.();
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore.
       }
     })
@@ -163,7 +168,8 @@ function saveHighContrast(enabled: boolean) {
   try {
     if (enabled) document.documentElement.dataset.contrast = 'high';
     else delete document.documentElement.dataset.contrast;
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore missing document in non-browser environments.
   }
 }
@@ -194,7 +200,8 @@ export async function cloudSignOut() {
   try {
     window.localStorage.removeItem(LAST_SYNC_KEY);
     window.localStorage.removeItem(LOCAL_UPDATED_KEY);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore.
   }
 }
@@ -262,7 +269,8 @@ export async function cloudPush(options: CloudSyncOptions = {}): Promise<void> {
   try {
     const m: any = await import('./storage.js');
     m.setSuppressLocalTouch?.(true);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore.
   }
   const payload = buildPayload();
@@ -278,7 +286,8 @@ export async function cloudPush(options: CloudSyncOptions = {}): Promise<void> {
     try {
       const m: any = await import('./storage.js');
       m.setSuppressLocalTouch?.(false);
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore.
     }
   }
@@ -302,7 +311,8 @@ export async function cloudPull(options: CloudSyncOptions = {}): Promise<boolean
     try {
       const m: any = await import('./storage.js');
       m.setSuppressLocalTouch?.(true);
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore.
     }
     try {
@@ -327,7 +337,8 @@ export async function cloudPull(options: CloudSyncOptions = {}): Promise<boolean
       try {
         const m: any = await import('./storage.js');
         m.setSuppressLocalTouch?.(false);
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore.
       }
     }
@@ -375,7 +386,8 @@ export async function cloudPull(options: CloudSyncOptions = {}): Promise<boolean
   try {
     const m: any = await import('./storage.js');
     m.setSuppressLocalTouch?.(true);
-  } catch {
+  } catch (err) {
+    console.warn(err);
     // Ignore.
   }
   try {
@@ -400,7 +412,8 @@ export async function cloudPull(options: CloudSyncOptions = {}): Promise<boolean
     try {
       const m: any = await import('./storage.js');
       m.setSuppressLocalTouch?.(false);
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore.
     }
   }

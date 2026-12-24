@@ -186,7 +186,8 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
         history[today] = khatmToday;
         localStorage.setItem('sakina:khatm:history', JSON.stringify(history));
       }
-    } catch {
+    } catch (err) {
+      console.warn(err);
       // Ignore storage failures.
     }
   }, [khatmGoal, khatmToday, khatmStreak]);
@@ -362,7 +363,8 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
       let data: unknown;
       try {
         data = JSON.parse(String(reader.result));
-      } catch {
+      } catch (err) {
+        console.warn(err);
         return;
       }
       const { bookmarks: validBookmarks, lastRead: validLastRead, notes: validNotes } = validateImport(data);
@@ -997,7 +999,8 @@ export default function App() {
           // External links stay outside the WebView.
           window.open(rawUrl, '_system');
         }
-      } catch {
+      } catch (err) {
+        console.warn(err);
         // Ignore malformed URLs.
       }
     };
