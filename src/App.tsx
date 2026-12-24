@@ -981,6 +981,12 @@ export default function App() {
 
     keep(
       CapacitorApp.addListener('backButton', () => {
+        // Close any open modal before navigating or exiting.
+        const overlay = document.querySelector<HTMLElement>('.read-confirm-overlay');
+        if (overlay) {
+          overlay.click();
+          return;
+        }
         const current = normalizePath(window.location.pathname);
         if (current === '/prayer-times/settings') navigate('/prayer-times');
         else if (current === '/prayer-times') navigate('/');
