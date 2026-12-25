@@ -36,6 +36,12 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 3000,
     strictPort: true,
+    allowedHosts: [
+      'localhost',
+      '127.0.0.1',
+      '.agent37.app',
+      '.freebuff.site',
+    ],
   },
   preview: {
     host: '0.0.0.0',
@@ -48,6 +54,7 @@ export default defineConfig({
       'quran-app-i1ypl5.freebuff.site',
       'quran-app-i1ypl5-preview.freebuff.site',
       '.agent37.app',
+      '.freebuff.site',
     ],
   },
 });

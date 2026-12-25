@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { buildFrequentWords, corpus, countCorpusTotals, quran, searchWordInfo } from '../lib/corpus';
-import { formatNumber, toArabicDigits } from '../lib/arabic';
+import { DEFAULT_SEARCH_OPTIONS, formatNumber, toArabicDigits } from '../lib/arabic';
 import type { SearchOptions } from '../lib/arabic';
 import { ChartIcon, CloseIcon, DownloadIcon } from '../components/Icons';
 import { exportWordCardPdf } from '../lib/islamicPdf';
@@ -31,7 +31,7 @@ export function StatsSection({
   onClearWord,
   onOpenAyah,
 }: StatsSectionProps) {
-  const options = searchOptions ?? { matchMode: 'exact' as const, wordTypes: [], exclude: [] };
+  const options = searchOptions ?? { ...DEFAULT_SEARCH_OPTIONS };
   const [topLimit, setTopLimit] = useState(TOP_START);
   const [exportingPdf, setExportingPdf] = useState(false);
   const detailsRef = useRef<HTMLElement | null>(null);

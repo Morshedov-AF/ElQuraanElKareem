@@ -122,7 +122,7 @@ test('fake books server: first-use download, save, and offline reopen for Tafsir
     await page.locator('button.nav-link:has-text("متفرقات")').click();
     await page.waitForLoadState('domcontentloaded');
     await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
-    await expect(page.locator('.mafatih-book-title').first()).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('.mafatih-search-box').first()).toBeVisible({ timeout: 60000 });
     expect(serverHits).toContain('/books/mafatih/book.json');
     await expect
       .poll(async () =>
@@ -135,7 +135,7 @@ test('fake books server: first-use download, save, and offline reopen for Tafsir
 
     // 4. Nahj downloads on first use.
     await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
-    await expect(page.locator('.mafatih-book-title').first()).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('.mafatih-search-box').first()).toBeVisible({ timeout: 60000 });
     expect(serverHits).toContain('/books/nahj/book.json');
     await expect
       .poll(async () =>
@@ -164,11 +164,11 @@ test('fake books server: first-use download, save, and offline reopen for Tafsir
     await page.locator('button.nav-link:has-text("متفرقات")').click();
     await page.waitForLoadState('domcontentloaded');
     await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
-    await expect(page.locator('.mafatih-book-title').first()).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('.mafatih-search-box').first()).toBeVisible({ timeout: 60000 });
 
     // Nahj
     await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
-    await expect(page.locator('.mafatih-book-title').first()).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('.mafatih-search-box').first()).toBeVisible({ timeout: 60000 });
 
     // No new server hits and no network requests for saved books.
     expect(serverHits.length).toBe(serverHitsBeforeOffline);

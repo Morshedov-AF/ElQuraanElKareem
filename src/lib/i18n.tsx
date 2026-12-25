@@ -26,7 +26,7 @@ export function saveLang(lang: Lang) {
 export const translations: Record<Lang, Record<string, string>> = {
   ar: {
     quran: 'القرآن الكريم',
-    tafsir: 'تفاسير',
+    tafsir: 'المكتبة',
     search: 'البحث',
     misc: 'متفرقات',
     adhan: 'الأذان',
@@ -34,7 +34,7 @@ export const translations: Record<Lang, Record<string, string>> = {
   },
   en: {
     quran: 'Quran',
-    tafsir: 'Tafsir',
+    tafsir: 'Library',
     search: 'Search',
     misc: 'Misc',
     adhan: 'Prayer',

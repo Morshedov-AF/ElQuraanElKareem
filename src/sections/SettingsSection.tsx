@@ -5,9 +5,11 @@ import type { TermCountSummary } from '../lib/corpus';
 import { EXTRA_MORPHOLOGY_SWITCHES } from '../lib/morphology';
 import {
   SEARCH_EXCLUSION_OPTIONS,
+  SEARCH_EXCLUSION_LABELS,
   WORD_TYPE_LABELS,
   WORD_TYPE_OPTIONS,
-  formatNumber,
+  conflictingSearchFilters,
+  resolveSearchFilterConflicts,
   withDisabledExtraRules,
 } from '../lib/arabic';
 import type { SearchExclusionId, SearchMatchMode, SearchOptions, WordTypeId } from '../lib/arabic';
@@ -64,16 +66,16 @@ interface SettingsSectionProps {
   khatmToday?: number;
   khatmStreak?: number;
   onKhatmGoalChange?: (goal: number) => void;
-  onKhatmIncrement?: () => void;
   notifEnabled?: boolean;
   notifTime?: string;
   onNotifEnabledChange?: (v: boolean) => void;
   onNotifTimeChange?: (v: string) => void;
 }
 
-type SettingsTab = 'general' | 'download' | 'search';
+type SettingsTab = 'general' | 'quran' | 'download' | 'search';
 const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: 'general', label: 'عامة' },
+  { id: 'quran', label: 'القرآن الكريم' },
   { id: 'download', label: 'التنزيل' },
   { id: 'search', label: 'البحث' },
 ];
@@ -119,9 +121,7 @@ export function SettingsSection({
   onImportData,
   khatmGoal = 5,
   khatmToday = 0,
-  khatmStreak = 0,
   onKhatmGoalChange,
-  onKhatmIncrement,
   notifEnabled = false,
   notifTime = '08:00',
   onNotifEnabledChange,
@@ -269,6 +269,10 @@ export function SettingsSection({
       ...searchOptions,
       exclude: allExcluded ? [] : SEARCH_EXCLUSION_OPTIONS.map((option) => option.id),
     });
+  };
+  const searchConflicts = conflictingSearchFilters(searchOptions);
+  const resolveSearchConflicts = () => {
+    onSearchOptionsChange(resolveSearchFilterConflicts(searchOptions));
   };
 
   const handleCloudSignIn = async () => {
@@ -557,143 +561,6 @@ export function SettingsSection({
             </div>
           </section>
 
-          <section className="settings-card card" aria-labelledby="settings-khatm-title">
-            <header className="settings-head">
-              <div>
-                <h2 id="settings-khatm-title">الختمة</h2>
-                <p className="app-instruction">هدف يومي وسلسلة إنجاز.</p>
-              </div>
-            </header>
-            <div className="khatm-row">
-              <span>هدف صفحات/يوم:</span>
-              <div className="font-controls" role="group" aria-label="هدف الختمة">
-                <button type="button" className="font-btn" onClick={() => onKhatmGoalChange?.(Math.max(1, khatmGoal - 1))} disabled={khatmGoal <= 1} aria-label="إنقاص الهدف">−</button>
-                <span className="font-level">{khatmGoal}</span>
-                <button type="button" className="font-btn" onClick={() => onKhatmGoalChange?.(Math.min(40, khatmGoal + 1))} disabled={khatmGoal >= 40} aria-label="زيادة الهدف">+</button>
-              </div>
-            </div>
-            <div className="khatm-progress">
-              <div className="khatm-bar" style={{ width: `${Math.min(100, (khatmToday / khatmGoal) * 100)}%` }} />
-            </div>
-            <p className="khatm-status">{khatmToday} / {khatmGoal} صفحات اليوم · سلسلة {khatmStreak} يوم</p>
-            <button type="button" className="mode-btn" onClick={onKhatmIncrement}>+ صفحة قرأتها</button>
-          </section>
-
-          <section className="settings-card card" aria-labelledby="settings-stats-title">
-            <header className="settings-head">
-              <div>
-                <h2 id="settings-stats-title">إحصاءات القراءة</h2>
-                <p className="app-instruction">ملخص القراءة خلال آخر 7 أيام.</p>
-              </div>
-            </header>
-            {(() => {
-              let history: Record<string, number> = {};
-              try {
-                const raw = localStorage.getItem('sakina:khatm:history');
-                if (raw) history = JSON.parse(raw) || {};
-              } catch (err) {
-                console.warn(err);
-                history = {};
-              }
-              const days: { date: string; pages: number }[] = [];
-              for (let i = 6; i >= 0; i--) {
-                const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
-                days.push({ date: d, pages: Number(history[d] || 0) });
-              }
-              const total = Object.values(history).reduce((a, b) => a + Number(b || 0), 0);
-              const activeDays = Object.values(history).filter((v) => Number(v) > 0).length;
-              const max = Math.max(1, ...days.map((d) => d.pages));
-              return (
-                <>
-                  <p className="khatm-status">
-                    {formatNumber(total)} صفحة إجمالاً · {formatNumber(activeDays)} يوم نشط · سلسلة {khatmStreak} يوم
-                  </p>
-                  <div className="khatm-week" role="img" aria-label="صفحات القراءة خلال آخر 7 أيام">
-                    {days.map((day) => (
-                      <div key={day.date} className="khatm-week-col">
-                        <div
-                          className="khatm-week-bar"
-                          style={{ height: `${Math.round((day.pages / max) * 100)}%` }}
-                          title={`${day.date}: ${day.pages}`}
-                        />
-                        <span className="khatm-week-label">{day.date.slice(5)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              );
-            })()}
-          </section>
-
-          <section className="settings-card card" aria-labelledby="settings-notif-title">
-            <header className="settings-head">
-              <div>
-                <h2 id="settings-notif-title">تذكير يومي</h2>
-                <p className="app-instruction">تذكير بورد القراءة.</p>
-              </div>
-            </header>
-            <div className="khatm-row">
-              <span>تفعيل التذكير</span>
-              <button type="button" className={`mode-btn${notifEnabled ? ' is-active' : ''}`} onClick={() => onNotifEnabledChange?.(!notifEnabled)}>
-                {notifEnabled ? 'مفعّل' : 'معطّل'}
-              </button>
-            </div>
-            <div className="khatm-row">
-              <span>الوقت</span>
-              <input type="time" value={notifTime} onChange={(e) => onNotifTimeChange?.(e.target.value)} className="ayah-jump-input" style={{ width: 110 }} />
-            </div>
-          </section>
-
-          <section className="settings-card card settings-wide" aria-labelledby="settings-quran-font-title">
-            <header className="settings-head">
-              <div>
-                <h2 id="settings-quran-font-title">خط القرآن</h2>
-                <p className="app-instruction">اختر خطًا من الخطوط المتخصصة في كتابة المصحف. يُستخدم الخط المختار لنص القرآن فقط.</p>
-              </div>
-            </header>
-            <div className="quran-font-preview" style={{ fontFamily: quranFont.family }}>
-              {quran.meta.bismillah}
-            </div>
-            <div className="quran-font-list" role="radiogroup" aria-label="خط القرآن">
-              {QURAN_FONTS.map((font) => {
-                const selected = font.id === quranFont.id;
-                return (
-                  <button
-                    key={font.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    className={`quran-font-option${selected ? ' is-active' : ''}`}
-                    onClick={() => onQuranFontChange(font.id)}
-                  >
-                    <span className="quran-font-option-name" style={{ fontFamily: font.family }}>
-                      {font.name}
-                    </span>
-                    <span className="quran-font-option-latin" dir="ltr">
-                      {font.latin}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="font-row" style={{ marginTop: 10 }}>
-              <span className="font-row-label">الخط:</span>
-              <div className="font-controls" role="group" aria-label="حجم خط المصحف">
-                <button type="button" className="font-btn" onClick={() => changeFontLevel(-1)} disabled={fontLevel === 0} aria-label="تصغير خط المصحف"><span aria-hidden="true">أ−</span></button>
-                <span className="font-level" aria-live="polite">{FONT_LEVEL_NAMES[fontLevel]}</span>
-                <button type="button" className="font-btn" onClick={() => changeFontLevel(1)} disabled={fontLevel === FONT_SCALES.length - 1} aria-label="تكبير خط المصحف"><span aria-hidden="true">أ+</span></button>
-              </div>
-            </div>
-            <div className="font-row">
-              <span className="font-row-label">المسافة:</span>
-              <div className="font-controls" role="group" aria-label="تباعد أسطر المصحف" style={{ marginTop: 8 }}>
-                <button type="button" className="font-btn" onClick={() => changeLineSpacing(-1)} disabled={lineSpacing === 0} aria-label="تقليل تباعد الأسطر"><span aria-hidden="true">−</span></button>
-                <span className="font-level" aria-live="polite">{LINE_SPACING_NAMES[lineSpacing]}</span>
-                <button type="button" className="font-btn" onClick={() => changeLineSpacing(1)} disabled={lineSpacing === LINE_SPACING_SCALES.length - 1} aria-label="زيادة تباعد الأسطر"><span aria-hidden="true">+</span></button>
-              </div>
-            </div>
-          </section>
-
           <section className="settings-card card" aria-labelledby="settings-mode-title">
             <header className="settings-head">
               <div>
@@ -760,30 +627,12 @@ export function SettingsSection({
             </div>
           </section>
 
-          <section className="settings-card card" aria-labelledby="settings-tajweed-title">
-            <header className="settings-head">
-              <div>
-                <h2 id="settings-tajweed-title">تجويد النص</h2>
-                <p className="app-instruction">لوّن حروف التجويد داخل نص القرآن (تجريبي).</p>
-              </div>
-            </header>
-            <div className="khatm-row">
-              <span>تلوين التجويد</span>
-              <button
-                type="button"
-                className={`mode-btn${tajweedColors ? ' is-active' : ''}`}
-                onClick={toggleTajweed}
-                aria-pressed={tajweedColors}
-              >
-                {tajweedColors ? 'مفعّل' : 'معطّل'}
-              </button>
-            </div>
-          </section>
+          
 
           <section className="settings-card card" aria-labelledby="settings-cloud-title">
             <header className="settings-head">
               <div>
-                <h2 id="settings-cloud-title">مزامنة سحابية (Supabase)</h2>
+                <h2 id="settings-cloud-title">مزامنة سحابية</h2>
                 <p className="app-instruction">سجّل الدخول لرفع/جلب الإشارات والحفظ وموضع القراءة.</p>
               </div>
             </header>
@@ -843,9 +692,6 @@ export function SettingsSection({
               </>
             )}
             {cloudStatus && <p className="mafatih-search-hint app-instruction">{cloudStatus}</p>}
-            <p className="mafatih-search-hint app-instruction" style={{ marginTop: 8 }}>
-              أنشئ جدول user_data (user_id uuid, payload jsonb, updated_at timestamptz) مع RLS.
-            </p>
           </section>
 
           <section className="settings-card card" aria-labelledby="settings-data-title">
@@ -878,8 +724,155 @@ export function SettingsSection({
         </div>
       )}
 
+      {activeTab === 'quran' && (
+        <div id="settings-panel-quran" role="tabpanel" aria-labelledby="settings-tab-quran">
+<section className="settings-card card settings-wide" aria-labelledby="settings-quran-font-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-quran-font-title">خط القرآن</h2>
+                <p className="app-instruction">اختر خطًا من الخطوط المتخصصة في كتابة المصحف. يُستخدم الخط المختار لنص القرآن فقط.</p>
+              </div>
+            </header>
+            <div className="quran-font-preview" style={{ fontFamily: quranFont.family }}>
+              {quran.meta.bismillah}
+            </div>
+            <div className="quran-font-list" role="radiogroup" aria-label="خط القرآن">
+              {QURAN_FONTS.map((font) => {
+                const selected = font.id === quranFont.id;
+                return (
+                  <button
+                    key={font.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`quran-font-option${selected ? ' is-active' : ''}`}
+                    onClick={() => onQuranFontChange(font.id)}
+                  >
+                    <span className="quran-font-option-name" style={{ fontFamily: font.family }}>
+                      {font.name}
+                    </span>
+                    <span className="quran-font-option-latin" dir="ltr">
+                      {font.latin}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="font-row" style={{ marginTop: 10 }}>
+              <span className="font-row-label">الخط:</span>
+              <div className="font-controls" role="group" aria-label="حجم خط المصحف">
+                <button type="button" className="font-btn" onClick={() => changeFontLevel(-1)} disabled={fontLevel === 0} aria-label="تصغير خط المصحف"><span aria-hidden="true">أ−</span></button>
+                <span className="font-level" aria-live="polite">{FONT_LEVEL_NAMES[fontLevel]}</span>
+                <button type="button" className="font-btn" onClick={() => changeFontLevel(1)} disabled={fontLevel === FONT_SCALES.length - 1} aria-label="تكبير خط المصحف"><span aria-hidden="true">أ+</span></button>
+              </div>
+            </div>
+            <div className="font-row">
+              <span className="font-row-label">المسافة:</span>
+              <div className="font-controls" role="group" aria-label="تباعد أسطر المصحف" style={{ marginTop: 8 }}>
+                <button type="button" className="font-btn" onClick={() => changeLineSpacing(-1)} disabled={lineSpacing === 0} aria-label="تقليل تباعد الأسطر"><span aria-hidden="true">−</span></button>
+                <span className="font-level" aria-live="polite">{LINE_SPACING_NAMES[lineSpacing]}</span>
+                <button type="button" className="font-btn" onClick={() => changeLineSpacing(1)} disabled={lineSpacing === LINE_SPACING_SCALES.length - 1} aria-label="زيادة تباعد الأسطر"><span aria-hidden="true">+</span></button>
+              </div>
+            </div>
+          </section>
+<section className="settings-card card" aria-labelledby="settings-tajweed-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-tajweed-title">تجويد النص</h2>
+                <p className="app-instruction">لوّن حروف التجويد داخل نص القرآن (تجريبي).</p>
+              </div>
+            </header>
+            <div className="khatm-row">
+              <span>تلوين التجويد</span>
+              <button
+                type="button"
+                className={`mode-btn${tajweedColors ? ' is-active' : ''}`}
+                onClick={toggleTajweed}
+                aria-pressed={tajweedColors}
+              >
+                {tajweedColors ? 'مفعّل' : 'معطّل'}
+              </button>
+            </div>
+            <ul className="tajweed-legend" aria-label="دليل ألوان التجويد">
+              {[
+                { color: '#c2410c', label: 'التفخيم والترقيق' },
+                { color: '#7e22ce', label: 'علاقات الحروف' },
+                { color: '#0369a1', label: 'النون والتنوين' },
+                { color: '#0f766e', label: 'الميم الساكنة' },
+                { color: '#a16207', label: 'المشددتان' },
+                { color: '#be123c', label: 'المد' },
+                { color: '#15803d', label: 'القلقلة' },
+                { color: '#64748b', label: 'ما يُكتب ولا يُلفظ' },
+              ].map((item) => (
+                <li key={item.label} className="tajweed-legend-item">
+                  <span className="tajweed-legend-swatch" style={{ background: item.color }} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="settings-card settings-card-stack card" aria-labelledby="settings-khatm-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-khatm-title">الختمة</h2>
+                <p className="app-instruction">هدف يومي وسلسلة إنجاز.</p>
+              </div>
+            </header>
+            <div className="khatm-row">
+              <span>هدف صفحات/يوم:</span>
+              <div className="font-controls" role="group" aria-label="هدف الختمة">
+                <button type="button" className="font-btn" onClick={() => onKhatmGoalChange?.(Math.max(1, khatmGoal - 1))} disabled={khatmGoal <= 1} aria-label="إنقاص الهدف">−</button>
+                <span className="font-level">{khatmGoal}</span>
+                <button type="button" className="font-btn" onClick={() => onKhatmGoalChange?.(Math.min(40, khatmGoal + 1))} disabled={khatmGoal >= 40} aria-label="زيادة الهدف">+</button>
+              </div>
+            </div>
+            <div className="khatm-progress">
+              <div className="khatm-bar" style={{ width: `${Math.min(100, (khatmToday / khatmGoal) * 100)}%` }} />
+            </div>
+          </section>
+
+          <section className="settings-card settings-card-stack card" aria-labelledby="settings-notif-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-notif-title">تذكير يومي</h2>
+                <p className="app-instruction">تذكير بورد القراءة.</p>
+              </div>
+            </header>
+            <div className="khatm-row">
+              <span>تفعيل التذكير</span>
+              <button type="button" className={`mode-btn${notifEnabled ? ' is-active' : ''}`} onClick={() => onNotifEnabledChange?.(!notifEnabled)}>
+                {notifEnabled ? 'مفعّل' : 'معطّل'}
+              </button>
+            </div>
+            <div className="khatm-row">
+              <span>الوقت</span>
+              <input type="time" value={notifTime} onChange={(e) => onNotifTimeChange?.(e.target.value)} className="ayah-jump-input" style={{ width: 110 }} />
+            </div>
+          </section>
+
+        </div>
+      )}
       {activeTab === 'download' && (
         <div id="settings-panel-download" role="tabpanel" aria-labelledby="settings-tab-download">
+          
+
+          <section className="settings-card card" aria-labelledby="settings-books-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-books-title">الكتب المحملة</h2>
+                <p className="app-instruction">
+                  يزيل النسخ المحفوظة من التفاسير ومفاتيح الجنان ونهج البلاغة. ينزّل التطبيق النسخ الجديدة من GitHub عند فتح الكتاب.
+                </p>
+              </div>
+            </header>
+            <div className="data-backup-row">
+              <button type="button" className="mode-btn" onClick={handleRefreshBooks} disabled={booksBusy}>
+                {booksBusy ? 'جارٍ التحديث…' : 'تحديث الكتب المحملة'}
+              </button>
+            </div>
+            {booksStatus && <p className="mafatih-search-hint app-instruction">{booksStatus}</p>}
+          </section>
+
           <section className="settings-card card" aria-labelledby="settings-reciter-title">
             <header className="settings-head">
               <div>
@@ -933,23 +926,6 @@ export function SettingsSection({
             </div>
           </section>
 
-          <section className="settings-card card" aria-labelledby="settings-books-title">
-            <header className="settings-head">
-              <div>
-                <h2 id="settings-books-title">الكتب المحملة</h2>
-                <p className="app-instruction">
-                  يزيل النسخ المحفوظة من التفاسير ومفاتيح الجنان ونهج البلاغة. ينزّل التطبيق النسخ الجديدة من GitHub عند فتح الكتاب.
-                </p>
-              </div>
-            </header>
-            <div className="data-backup-row">
-              <button type="button" className="mode-btn" onClick={handleRefreshBooks} disabled={booksBusy}>
-                {booksBusy ? 'جارٍ التحديث…' : 'تحديث الكتب المحملة'}
-              </button>
-            </div>
-            {booksStatus && <p className="mafatih-search-hint app-instruction">{booksStatus}</p>}
-          </section>
-
           <AudioDownloads
             reciter={recitation}
             unit={downloadUnit}
@@ -965,6 +941,16 @@ export function SettingsSection({
 
       {activeTab === 'search' && (
         <div id="settings-panel-search" role="tabpanel" aria-labelledby="settings-tab-search">
+          {searchConflicts.length > 0 && (
+            <div className="search-conflict-banner" role="alert">
+              <span>
+                تعارض: الأنواع المحددة مستبعدة أيضًا ({searchConflicts.map((c) => `${WORD_TYPE_LABELS[c.inclusion]} ↔ ${SEARCH_EXCLUSION_LABELS[c.exclusion]}`).join('، ')}). الأفضلية: الاستبعاد.
+              </span>
+              <button type="button" className="soft-btn" onClick={resolveSearchConflicts}>
+                تعطيل الاستبعادات المتعارضة
+              </button>
+            </div>
+          )}
           <section className="settings-card card settings-wide" aria-labelledby="settings-search-title">
             <div className="search-options-block">
               <div className="search-options-row">
@@ -991,7 +977,142 @@ export function SettingsSection({
                   >
                     احتواء
                   </button>
+
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="settings-card card settings-wide" aria-labelledby="settings-scope-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-scope-title">نطاق البحث</h2>
+                <p className="app-instruction">فترة النزول، نطاق السور، ونطاق الأجزاء.</p>
+              </div>
+            </header>
+            <div className="search-options-block">
+              <div className="search-options-row">
+                <div className="search-options-text"><strong>فترة النزول</strong></div>
+                <div className="mode-options" role="group" aria-label="فترة النزول">
+                  {(['all', 'meccan', 'medinan'] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`mode-btn${searchOptions.revelation === value ? ' is-active' : ''}`}
+                      aria-pressed={searchOptions.revelation === value}
+                      onClick={() => onSearchOptionsChange({ ...searchOptions, revelation: value })}
+                    >
+                      {value === 'all' ? 'الكل' : value === 'meccan' ? 'مكية' : 'مدنية'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="search-options-row">
+                <div className="search-options-text"><strong>نطاق السور</strong><span> 1-114 (اختياري)</span></div>
+                <div className="mode-options">
+                  <input
+                    type="number"
+                    min={1}
+                    max={114}
+                    value={searchOptions.surahStart ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value === '' ? null : Number(e.target.value);
+                      onSearchOptionsChange({ ...searchOptions, surahStart: v });
+                    }}
+                    placeholder="من"
+                    aria-label="بداية نطاق السور"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={114}
+                    value={searchOptions.surahEnd ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value === '' ? null : Number(e.target.value);
+                      onSearchOptionsChange({ ...searchOptions, surahEnd: v });
+                    }}
+                    placeholder="إلى"
+                    aria-label="نهاية نطاق السور"
+                  />
+                </div>
+              </div>
+              <div className="search-options-row">
+                <div className="search-options-text"><strong>نطاق الأجزاء</strong><span> 1-30 (اختياري)</span></div>
+                <div className="mode-options">
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={searchOptions.juzStart ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value === '' ? null : Number(e.target.value);
+                      onSearchOptionsChange({ ...searchOptions, juzStart: v });
+                    }}
+                    placeholder="من"
+                    aria-label="بداية نطاق الأجزاء"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={searchOptions.juzEnd ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value === '' ? null : Number(e.target.value);
+                      onSearchOptionsChange({ ...searchOptions, juzEnd: v });
+                    }}
+                    placeholder="إلى"
+                    aria-label="نهاية نطاق الأجزاء"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="settings-card card settings-wide" aria-labelledby="settings-proximity-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-proximity-title">تقريب الكلمات (استعلامات متعددة)</h2>
+              </div>
+            </header>
+            <div className="search-options-block">
+              <div className="search-options-row">
+                <div className="search-options-text"><strong>ترتيب العبارة</strong></div>
+                <button
+                  type="button"
+                  role="switch"
+                  className={`pt-switch${searchOptions.orderedPhrase ? ' is-on' : ''}`}
+                  aria-checked={searchOptions.orderedPhrase}
+                  onClick={() => onSearchOptionsChange({ ...searchOptions, orderedPhrase: !searchOptions.orderedPhrase })}
+                >
+                  <span className="pt-switch-track" aria-hidden="true"><span className="pt-switch-knob" /></span>
+                </button>
+              </div>
+              <div className="search-options-row">
+                <div className="search-options-text"><strong>أقصى فجوة بين الكلمات</strong><span> 0-9 (null = غير محدود)</span></div>
+                <input
+                  type="number"
+                  min={0}
+                  max={9}
+                  value={searchOptions.maxWordGap ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value === '' ? null : Number(e.target.value);
+                    onSearchOptionsChange({ ...searchOptions, maxWordGap: v });
+                  }}
+                  placeholder="غير محدود"
+                  aria-label="أقصى فجوة بين الكلمات"
+                />
+              </div>
+              <div className="search-options-row">
+                <div className="search-options-text"><strong>تضمين بسملة الفاتحة</strong></div>
+                <button
+                  type="button"
+                  role="switch"
+                  className={`pt-switch${searchOptions.includeOpeningBasmala ? ' is-on' : ''}`}
+                  aria-checked={searchOptions.includeOpeningBasmala}
+                  onClick={() => onSearchOptionsChange({ ...searchOptions, includeOpeningBasmala: !searchOptions.includeOpeningBasmala })}
+                >
+                  <span className="pt-switch-track" aria-hidden="true"><span className="pt-switch-knob" /></span>
+                </button>
               </div>
             </div>
           </section>

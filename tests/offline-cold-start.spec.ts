@@ -97,13 +97,13 @@ test('offline cold start: Quran, Tafsir, Mafatih, and Nahj open from saved copie
     await page.locator('button.nav-link:has-text("متفرقات")').click();
     await page.waitForLoadState('domcontentloaded');
     await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
-    await expect(page.locator('.mafatih-book-title, .mafatih-page-count, .mafatih-body').first()).toBeVisible({
+    await expect(page.locator('.mafatih-search-box, .mafatih-page-count, .mafatih-body').first()).toBeVisible({
       timeout: 120000,
     });
 
     // 4. While online, open Nahj so its book downloads and is saved.
     await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
-    await expect(page.locator('.mafatih-book-title, .mafatih-body').first()).toBeVisible({ timeout: 120000 });
+    await expect(page.locator('.mafatih-search-box, .mafatih-body').first()).toBeVisible({ timeout: 120000 });
 
     // 5. Go offline and reload (cold start from cache).
     online = false;
@@ -123,13 +123,13 @@ test('offline cold start: Quran, Tafsir, Mafatih, and Nahj open from saved copie
     await page.locator('button.nav-link:has-text("متفرقات")').click();
     await page.waitForLoadState('domcontentloaded');
     await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
-    await expect(page.locator('.mafatih-book-title, .mafatih-page-count, .mafatih-body').first()).toBeVisible({
+    await expect(page.locator('.mafatih-search-box, .mafatih-page-count, .mafatih-body').first()).toBeVisible({
       timeout: 30000,
     });
 
     // 9. Nahj opens from the saved copy.
     await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
-    await expect(page.locator('.mafatih-book-title, .mafatih-body').first()).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('.mafatih-search-box, .mafatih-body').first()).toBeVisible({ timeout: 30000 });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

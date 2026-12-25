@@ -16,6 +16,40 @@ export interface HifzNotificationSyncResult {
 const CHANNEL_ID = 'hifz-review';
 const ID_BASE = 840000;
 const EXTRA_KIND = 'sakina-hifz';
+const REMINDED_KEY = 'sakina:hifz-reminded';
+
+let memoryReminded: Record<string, number> = {};
+
+/** Reads the map of overdue items that already got their reminder. */
+function readReminded(): Record<string, number> {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(REMINDED_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, number>;
+        if (parsed && typeof parsed === 'object') {
+          memoryReminded = parsed;
+          return parsed;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn(err);
+  }
+  return memoryReminded;
+}
+
+/** Stores which overdue items already got their reminder. */
+function writeReminded(map: Record<string, number>) {
+  memoryReminded = map;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(REMINDED_KEY, JSON.stringify(map));
+    }
+  } catch (err) {
+    console.warn(err);
+  }
+}
 
 export function hifzNotificationsSupported(): boolean {
   return Capacitor.getPlatform() === 'android';
@@ -76,18 +110,55 @@ async function ensureChannel() {
 async function runSync(): Promise<HifzNotificationSyncResult> {
   const items = loadHifz();
   const now = Date.now();
-  // Schedule every saved item at its own due time, including future ones.
-  const due = items;
   try {
+    if (items.length === 0) {
+      const pending = await LocalNotifications.getPending();
+      const ours = pending.notifications.filter(
+        (item) => (item.extra as { kind?: string } | undefined)?.kind === EXTRA_KIND,
+      );
+      if (ours.length > 0) {
+        await LocalNotifications.cancel({ notifications: ours.map((item) => ({ id: item.id })) });
+      }
+      return { supported: true, scheduled: 0 };
+    }
+
     const pending = await LocalNotifications.getPending();
     const ours = pending.notifications.filter(
       (item) => (item.extra as { kind?: string } | undefined)?.kind === EXTRA_KIND,
     );
-    if (ours.length > 0) {
-      await LocalNotifications.cancel({ notifications: ours.map((item) => ({ id: item.id })) });
+    const reminded = readReminded();
+    const desiredIds = new Set<number>();
+    const notifications: LocalNotificationSchema[] = [];
+    const newlyReminded: string[] = [];
+
+    for (const item of items) {
+      const id = ID_BASE + item.surah * 1000 + item.ayah;
+      const overdue = item.due <= now;
+      const key = `${item.surah}:${item.ayah}:${item.due}`;
+      if (overdue && reminded[key]) {
+        // Keep a still-pending reminder; never schedule the same overdue item again.
+        if (ours.some((pendingItem) => pendingItem.id === id)) desiredIds.add(id);
+        continue;
+      }
+      desiredIds.add(id);
+      notifications.push({
+        id,
+        title: 'مراجعة الحفظ',
+        body: `آية ${item.ayah} من سورة ${item.surah} مستحقة للمراجعة`,
+        channelId: CHANNEL_ID,
+        autoCancel: true,
+        schedule: { at: new Date(overdue ? now + 1000 : item.due), allowWhileIdle: true },
+        extra: { kind: EXTRA_KIND, surah: item.surah, ayah: item.ayah },
+      });
+      if (overdue) newlyReminded.push(key);
     }
 
-    if (due.length === 0) return { supported: true, scheduled: 0 };
+    const toCancel = ours.filter((item) => !desiredIds.has(item.id));
+    if (toCancel.length > 0) {
+      await LocalNotifications.cancel({ notifications: toCancel.map((item) => ({ id: item.id })) });
+    }
+
+    if (notifications.length === 0) return { supported: true, scheduled: 0 };
 
     let permission = await LocalNotifications.checkPermissions();
     if (permission.display !== 'granted') {
@@ -110,19 +181,11 @@ async function runSync(): Promise<HifzNotificationSyncResult> {
     }
 
     await ensureChannel();
-
-    const notifications: LocalNotificationSchema[] = due.map((item) => ({
-      id: ID_BASE + item.surah * 1000 + item.ayah,
-      title: 'مراجعة الحفظ',
-      body: `آية ${item.ayah} من سورة ${item.surah} مستحقة للمراجعة`,
-      channelId: CHANNEL_ID,
-      autoCancel: true,
-      schedule: { at: new Date(Math.max(item.due, now + 1000)), allowWhileIdle: true },
-      extra: { kind: EXTRA_KIND, surah: item.surah, ayah: item.ayah },
-    }));
-
-    if (notifications.length > 0) {
-      await LocalNotifications.schedule({ notifications });
+    await LocalNotifications.schedule({ notifications });
+    if (newlyReminded.length > 0) {
+      const next = { ...reminded };
+      for (const key of newlyReminded) next[key] = now;
+      writeReminded(next);
     }
     return { supported: true, scheduled: notifications.length, exactAlarmDenied };
   } catch (err) {
