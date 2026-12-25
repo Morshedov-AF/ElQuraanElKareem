@@ -470,35 +470,6 @@ export function TajweedPanel() {
         </select>
       </div>
 
-      <div className="fiqh-reference">
-        <h3 className="fiqh-block-title" id="tajweed-qari-title">
-          القارئ
-        </h3>
-        <section className="fiqh-bio" aria-labelledby="tajweed-qari-title">
-          <p className="fiqh-bio-text">
-            <strong>{selectedQari?.reciter_name}</strong>
-            {selectedQari?.reciter_full_name ? ` — ${selectedQari.reciter_full_name}` : ''}
-          </p>
-          <p className="fiqh-bio-text">
-            البلد: {selectedQari?.reciter_country} — الوفاة: {selectedQari?.reciter_death_ah} هـ
-          </p>
-          <p className="fiqh-bio-text">الفئة: {selectedQari?.category}</p>
-        </section>
-
-        <h3 className="fiqh-block-title" id="tajweed-narrator-title">
-          الراوي
-        </h3>
-        <section className="fiqh-bio" aria-labelledby="tajweed-narrator-title">
-          <p className="fiqh-bio-text">
-            <strong>{selectedNarrator?.narrator_name}</strong>
-            {selectedNarrator?.narrator_full_name ? ` — ${selectedNarrator.narrator_full_name}` : ''}
-          </p>
-          <p className="fiqh-bio-text">
-            البلد: {selectedNarrator?.narrator_country} — الوفاة: {selectedNarrator?.narrator_death_ah} هـ
-          </p>
-          <p className="fiqh-bio-text">الرواية: {selectedRiwayah?.riwayah_name}</p>
-        </section>
-      </div>
       </section>
 
       {selectedBook && (
@@ -507,6 +478,30 @@ export function TajweedPanel() {
             {selectedBook.riwayah}
           </h3>
           <div className="fold-stack">
+            <Fold title="القارئ و الراوي">
+              <section className="fiqh-bio" aria-labelledby="tajweed-qari-title">
+                <h3 className="fiqh-block-title" id="tajweed-qari-title">القارئ</h3>
+                <p className="fiqh-bio-text">
+                  <strong>{selectedQari?.reciter_name}</strong>
+                  {selectedQari?.reciter_full_name ? ` — ${selectedQari.reciter_full_name}` : ''}
+                </p>
+                <p className="fiqh-bio-text">
+                  البلد: {selectedQari?.reciter_country} — الوفاة: {selectedQari?.reciter_death_ah} هـ
+                </p>
+                <p className="fiqh-bio-text">الفئة: {selectedQari?.category}</p>
+              </section>
+              <section className="fiqh-bio" aria-labelledby="tajweed-narrator-title">
+                <h3 className="fiqh-block-title" id="tajweed-narrator-title">الراوي</h3>
+                <p className="fiqh-bio-text">
+                  <strong>{selectedNarrator?.narrator_name}</strong>
+                  {selectedNarrator?.narrator_full_name ? ` — ${selectedNarrator.narrator_full_name}` : ''}
+                </p>
+                <p className="fiqh-bio-text">
+                  البلد: {selectedNarrator?.narrator_country} — الوفاة: {selectedNarrator?.narrator_death_ah} هـ
+                </p>
+                <p className="fiqh-bio-text">الرواية: {selectedRiwayah?.riwayah_name}</p>
+              </section>
+            </Fold>
             {selectedBook.chapters.map((chapter, index) => {
               const key = `chapter-${chapter.chapter_number}`;
               return (

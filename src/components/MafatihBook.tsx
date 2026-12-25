@@ -64,19 +64,6 @@ export function MafatihBook({
   const topRef = useRef<HTMLDivElement>(null);
   const quickNavRef = useRef<HTMLElement>(null);
   const restoredRef = useRef(false);
-  const [quickNavHeight, setQuickNavHeight] = useState(0);
-
-  // Keep the page bar directly under the sticky search and jump section.
-  useEffect(() => {
-    if (!book) return;
-    const el = quickNavRef.current;
-    if (!el) return;
-    const update = () => setQuickNavHeight(el.getBoundingClientRect().height);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [book, page]);
 
   useEffect(() => {
     if (!active || book) return;
@@ -366,6 +353,96 @@ export function MafatihBook({
         {searchBox('mafatih-search-box')}
         {pageField('mafatih-jump-box')}
       </div>
+      {page !== null && book && (
+        <div className="mafatih-page-controls">
+          <div className="mafatih-page-nav" aria-label="التنقل بين الصفحات">
+            {page > book.startPage && (
+              <button
+                type="button"
+                className="mafatih-page-nav-btn"
+                onClick={() => goToPage(page - 1)}
+                aria-label="الصفحة السابقة"
+              >
+                ‹
+              </button>
+            )}
+            <span className="mafatih-page-count">
+              صفحة {formatNumber(page)} من {formatNumber(book.endPage)} ·{' '}
+              {formatNumber(page - book.startPage + 1)} من{' '}
+              {formatNumber(book.endPage - book.startPage + 1)}
+            </span>
+            {page < book.endPage && (
+              <button
+                type="button"
+                className="mafatih-page-nav-btn"
+                onClick={() => goToPage(page + 1)}
+                aria-label="الصفحة التالية"
+              >
+                ›
+              </button>
+            )}
+          </div>
+          <div className="mafatih-page-bar-top">
+            <button type="button" className="soft-btn" onClick={showIndex}>
+              الفهرس
+            </button>
+            <div className="mafatih-page-actions">
+              <button
+                type="button"
+                className={`soft-btn${bookmarks.includes(page) ? ' is-active' : ''}`}
+                onClick={() =>
+                  setBookmarks((current) =>
+                    current.includes(page)
+                      ? current.filter((item) => item !== page)
+                      : [...current, page].sort((a, b) => a - b),
+                  )
+                }
+                aria-pressed={bookmarks.includes(page)}
+                aria-label="حفظ الصفحة"
+              >
+                {bookmarks.includes(page) ? 'محفوظة' : 'حفظ'}
+              </button>
+              <button
+                type="button"
+                className="soft-btn"
+                onClick={async () => {
+                  const located = locateMafatihPage(book.toc, page);
+                  const paragraphs = book.pages[String(page)] ?? [];
+                  const text = `${book.title} — ${located.title} (صفحة ${page})\n\n${paragraphs.join('\n')}`;
+                  try {
+                    if (navigator.share) {
+                      await navigator.share({ title: `${book.title} — صفحة ${page}`, text });
+                    } else if (navigator.clipboard) {
+                      await navigator.clipboard.writeText(text);
+                    }
+                  } catch (err) {
+                    console.warn(err);
+                  }
+                }}
+                aria-label="نسخ أو مشاركة الصفحة"
+              >
+                نسخ/مشاركة
+              </button>
+              <button
+                type="button"
+                className="soft-btn"
+                onClick={() => setFontSize((value) => Math.max(0, value - 1))}
+                aria-label="تصغير الخط"
+              >
+                أ-
+              </button>
+              <button
+                type="button"
+                className="soft-btn"
+                onClick={() => setFontSize((value) => Math.min(3, value + 1))}
+                aria-label="تكبير الخط"
+              >
+                أ+
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 
@@ -438,97 +515,11 @@ export function MafatihBook({
 
   const located = locateMafatihPage(book.toc, page);
   const paragraphs = book.pages[String(page)] ?? [];
-  const previous = page > book.startPage ? page - 1 : null;
-  const next = page < book.endPage ? page + 1 : null;
-  const totalPages = book.endPage - book.startPage + 1;
 
   return (
     <>
       {quickNav}
       <article className="card misc-card mafatih-card" ref={topRef} tabIndex={-1}>
-      <section
-        className="mafatih-page-bar"
-        aria-label="أدوات الصفحة"
-        style={{ top: `calc(114px + ${quickNavHeight}px + 10px)` }}
-      >
-        <div className="mafatih-page-bar-top">
-        <button type="button" className="soft-btn" onClick={showIndex}>
-          الفهرس
-        </button>
-        {next && (
-          <button type="button" className="mode-btn" onClick={() => goToPage(next)}>
-            التالي · صفحة {formatNumber(next)}
-          </button>
-        )}
-        <span className="mafatih-page-count">
-          صفحة {formatNumber(page)} من {formatNumber(book.endPage)} ·{' '}
-          {formatNumber(page - book.startPage + 1)} من {formatNumber(totalPages)}
-        </span>
-        <div className="mafatih-page-actions">
-          <button
-            type="button"
-            className={`soft-btn${bookmarks.includes(page) ? ' is-active' : ''}`}
-            onClick={() =>
-              setBookmarks((current) =>
-                current.includes(page)
-                  ? current.filter((item) => item !== page)
-                  : [...current, page].sort((a, b) => a - b),
-              )
-            }
-            aria-pressed={bookmarks.includes(page)}
-            aria-label="حفظ الصفحة"
-          >
-            {bookmarks.includes(page) ? 'محفوظة' : 'حفظ'}
-          </button>
-          <button
-            type="button"
-            className="soft-btn"
-            onClick={async () => {
-              const text = `${book.title} — ${located.title} (صفحة ${page})\n\n${paragraphs.join('\n')}`;
-              try {
-                if (navigator.share) {
-                  await navigator.share({ title: `${book.title} — صفحة ${page}`, text });
-                } else if (navigator.clipboard) {
-                  await navigator.clipboard.writeText(text);
-                }
-              } catch (err) {
-                console.warn(err);
-                // Ignore share or clipboard failures.
-              }
-            }}
-            aria-label="نسخ أو مشاركة الصفحة"
-          >
-            نسخ/مشاركة
-          </button>
-          <button
-            type="button"
-            className="soft-btn"
-            onClick={() => setFontSize((value) => Math.max(0, value - 1))}
-            aria-label="تصغير الخط"
-          >
-            أ-
-          </button>
-          <button
-            type="button"
-            className="soft-btn"
-            onClick={() => setFontSize((value) => Math.min(3, value + 1))}
-            aria-label="تكبير الخط"
-          >
-            أ+
-          </button>
-        </div>
-        </div>
-        {(previous || next) && (
-          <div className="mafatih-page-turn">
-            {previous && (
-              <button type="button" className="mode-btn" onClick={() => goToPage(previous)}>
-                السابق · صفحة {formatNumber(previous)}
-              </button>
-            )}
-          </div>
-        )}
-      </section>
-
       <header className="mafatih-page-head">
         <span className="mafatih-chapter-label">{located.chapter}</span>
         <h3 className="mafatih-page-title">{highlightText(located.title, highlight)}</h3>

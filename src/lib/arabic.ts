@@ -25,6 +25,10 @@ const ARABIC_LETTERS_ONLY = /[^\u0621-\u063A\u0641-\u064A]/g;
 export function normalizeArabic(input: string): string {
   return input
     .replace(REMOVED_MARKS, '')
+    // Map Persian/Urdu Arabic-script variants of Arabic letters to their Arabic forms.
+    .replace(/[\u06CC\u06D2]/g, '\u064A')
+    .replace(/\u06A9/g, '\u0643')
+    .replace(/[\u06C1\u06BE]/g, '\u0647')
     .replace(/[\u0623\u0625\u0622\u0671\u0672\u0673\u0675]/g, '\u0627')
     .replace(/[\u0649\u0626\u06CD\u06D0]/g, '\u064A')
     .replace(/\u0624/g, '\u0648')
@@ -41,6 +45,93 @@ export function tokenizeArabic(text: string): string[] {
     if (token) tokens.push(token);
   }
   return tokens;
+}
+
+/** Set of normalized tokens that occur in the Quran text. Used for typo tolerance. */
+const KNOWN_CORPUS_TOKENS = new Set<string>();
+
+/** Registers one normalized Quran token (and its morphological forms) for typo tolerance. */
+export function registerCorpusToken(token: string): void {
+  const normalized = normalizeArabic(token);
+  if (!normalized) return;
+  KNOWN_CORPUS_TOKENS.add(normalized);
+  for (const form of tokenWordForms(normalized)) KNOWN_CORPUS_TOKENS.add(form);
+  clearTypoCandidateCache();
+}
+
+/** True when a term (or one of its forms) occurs in the Quran text. */
+export function isKnownCorpusTerm(term: string): boolean {
+  const normalized = normalizeArabic(term);
+  if (!normalized) return false;
+  if (KNOWN_CORPUS_TOKENS.has(normalized)) return true;
+  for (const form of termWordForms(normalized)) {
+    if (KNOWN_CORPUS_TOKENS.has(form)) return true;
+  }
+  return false;
+}
+
+/** Levenshtein edit distance between two strings. */
+export function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** True when two normalized words are close enough to be a common typo. */
+export function isTypoClose(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4) return false;
+  if (Math.abs(a.length - b.length) > 2) return false;
+  if (a[0] !== b[0]) return false;
+  const threshold = a.length >= 7 && b.length >= 7 ? 2 : 1;
+  return editDistance(a, b) <= threshold;
+}
+
+/** Cache of the single close corpus token for an unknown term, or null when ambiguous/none. */
+const TYPO_CANDIDATE_CACHE = new Map<string, string | null>();
+
+/** Clears the typo candidate cache when the known corpus token set changes. */
+function clearTypoCandidateCache(): void {
+  TYPO_CANDIDATE_CACHE.clear();
+}
+
+/**
+ * Returns the one known corpus token that is close to an unknown term, or null
+ * when there are zero or several close tokens (ambiguous). This keeps a
+ * misspelling from pulling in unrelated close words.
+ */
+export function uniqueTypoCandidate(term: string): string | null {
+  const normalized = normalizeArabic(term);
+  if (!normalized) return null;
+  if (isKnownCorpusTerm(normalized)) return null;
+  const cached = TYPO_CANDIDATE_CACHE.get(normalized);
+  if (cached !== undefined) return cached;
+
+  let candidate: string | null = null;
+  let count = 0;
+  for (const known of KNOWN_CORPUS_TOKENS) {
+    if (isTypoClose(known, normalized)) {
+      count += 1;
+      if (count === 1) candidate = known;
+      else {
+        candidate = null;
+        break;
+      }
+    }
+  }
+  if (count !== 1) candidate = null;
+  TYPO_CANDIDATE_CACHE.set(normalized, candidate);
+  return candidate;
 }
 
 /** Splits a search query into unique normalized terms. */
@@ -635,6 +726,10 @@ export function tokenMatchesTerm(token: string, term: string): boolean {
   const termForms = morphologicalForms(term, true);
   for (const form of termForms) {
     if (tokenForms.has(form)) return true;
+  }
+  if (!isKnownCorpusTerm(term)) {
+    const candidate = uniqueTypoCandidate(term);
+    if (candidate !== null && token === candidate) return true;
   }
   return pronounSuffixMatches(token, term);
 }
@@ -1445,7 +1540,20 @@ export function tokenMatchesSearchTerm(
   term: string,
   mode: SearchMatchMode,
 ): boolean {
-  if (mode === 'contains') return token.includes(term);
+  if (mode === 'contains') {
+    if (token.includes(term)) return true;
+    // Tolerate common typos in whole words when the term is not a known word.
+    if (!isKnownCorpusTerm(term)) {
+    const candidate = uniqueTypoCandidate(term);
+    if (candidate !== null && token === candidate) return true;
+  }
+    return false;
+  }
   // root and lemma fall back to morphological matching (no dedicated root/lemma data).
-  return tokenMatchesTerm(token, term);
+  if (tokenMatchesTerm(token, term)) return true;
+  if (!isKnownCorpusTerm(term)) {
+    const candidate = uniqueTypoCandidate(term);
+    if (candidate !== null && token === candidate) return true;
+  }
+  return false;
 }

@@ -12,19 +12,19 @@ import type { AyahRef } from '../lib/storage';
 import type { AudioPlayerApi } from '../hooks/useAudioPlayer';
 import { NOT_DOWNLOADED_MESSAGE } from '../hooks/useAudioPlayer';
 import type { Recitation, Reciter } from '../lib/reciters';
-import { getRiwayat } from '../lib/reciters';
+import { getRecitation, getRiwayat } from '../lib/reciters';
 import { findDownloadCovering, unitRefForAyah } from '../lib/downloads';
 import { formatNumber, toArabicDigits } from '../lib/arabic';
 import { wordAudioUrl, tajweedHtml } from '../lib/tajweed';
 import { fetchWords, type WordInfo } from '../lib/wordData';
 import { highlightMatches } from '../lib/highlight';
 import { SurahStepper } from '../components/SurahStepper';
-import { useFitSelectText } from '../hooks/useFitSelectText';
 import {
   BookmarkIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
+  PlayIcon,
   ShareIcon,
 } from '../components/Icons';
 import { AyahInfoModal } from '../components/AyahInfoModal';
@@ -280,8 +280,6 @@ export function ReadSection({
   khatmStreak = 0,
   onKhatmIncrement,
 }: ReadSectionProps) {
-  const reciterSelectRef = useFitSelectText<HTMLSelectElement>(recitation.reciterId);
-  const riwayahSelectRef = useFitSelectText<HTMLSelectElement>(recitation.riwayahId);
   const lastHandledToken = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const skipTrackingUntil = useRef(0);
@@ -334,7 +332,41 @@ export function ReadSection({
   }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const [infoAyah, setInfoAyah] = useState<{ surah: number; ayah: number } | null>(null);
+  const [tajweedTip, setTajweedTip] = useState<string | null>(null);
+  const [shareAyahTarget, setShareAyahTarget] = useState<RawAyah | null>(null);
+  const [playAyahPrompt, setPlayAyahPrompt] = useState<number | null>(null);
+  const [playReciterId, setPlayReciterId] = useState(recitation.reciterId);
+  const [playRiwayahId, setPlayRiwayahId] = useState(recitation.riwayahId);
+  const [pendingPlayAyah, setPendingPlayAyah] = useState<{ n: number; reciterId: string } | null>(null);
+
+  useEffect(() => {
+    if (!shareAyahTarget) return;
+    const unregister = registerModal(closeShareAyah);
+    return () => unregister();
+  }, [shareAyahTarget]);
+
+  useEffect(() => {
+    if (playAyahPrompt === null) return;
+    const unregister = registerModal(() => setPlayAyahPrompt(null));
+    return () => unregister();
+  }, [playAyahPrompt]);
+
+  useEffect(() => {
+    if (!pendingPlayAyah) return;
+    if (recitation.id !== pendingPlayAyah.reciterId) return;
+    playAyah(pendingPlayAyah.n, pendingPlayAyah.reciterId);
+    setPendingPlayAyah(null);
+  }, [recitation.id, pendingPlayAyah]);
   const noticeTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!tajweedTip) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [tajweedTip]);
 
   const showNotice = (message: string) => {
     setNotice(message);
@@ -349,15 +381,22 @@ export function ReadSection({
     [],
   );
 
-  const handleShare = async (ayah: RawAyah) => {
-    const asImage = !window.confirm('مشاركة الآية كنص؟\n\nOK = نص، Cancel = صورة');
-    if (asImage) {
-      await handleShareImage(ayah);
-      return;
-    }
+  const handleShare = (ayah: RawAyah) => {
+    setShareAyahTarget(ayah);
+  };
+
+  const closeShareAyah = () => setShareAyahTarget(null);
+
+  const shareAyahAsText = async (ayah: RawAyah) => {
+    closeShareAyah();
     const result = await shareAyah(ayah, surah.name);
     if (result === 'copied') showNotice('تم نسخ الآية');
     else if (result === 'failed') showNotice('تعذّر نسخ الآية');
+  };
+
+  const shareAyahAsImage = async (ayah: RawAyah) => {
+    closeShareAyah();
+    await handleShareImage(ayah);
   };
 
   const handleShareImage = async (ayah: RawAyah) => {
@@ -486,10 +525,8 @@ export function ReadSection({
   const offlineSet = new Set(downloadedReciters);
   const offlineReciters = reciters.filter((reciter) => offlineSet.has(reciter.id));
   const onlineReciters = reciters.filter((reciter) => !offlineSet.has(reciter.id));
-  const riwayat = getRiwayat(reciters.find((item) => item.id === recitation.reciterId) ?? reciters[0]);
   const playingIndex = player.hasStarted ? player.index : -1;
   const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
-  const tapTimer = useRef<number | null>(null);
   // The verse that asked the user before it plays.
   const [pending, setPending] = useState<{ index: number; ayah: number } | null>(null);
   const [jumpValue, setJumpValue] = useState('');
@@ -577,18 +614,35 @@ export function ReadSection({
   // A tap on the verse text starts or stops its recitation. Buttons inside the
   // verse keep their own actions. A verse that is not saved on the device asks
   // first before it plays over the internet.
-  const playAyah = (n: number) => {
+  const playAyah = (n: number, reciterIdOverride?: string) => {
+    const reciterId = reciterIdOverride ?? recitation.id;
     const index = surah.ayahs.findIndex((item) => item.n === n);
     if (index < 0) return;
     if (player.hasStarted && player.index === index) {
       player.onAyahClick(index, 'auto');
       return;
     }
-    if (findDownloadCovering(recitation.id, surah.number, n)) {
+    if (findDownloadCovering(reciterId, surah.number, n)) {
       player.onAyahClick(index, 'auto');
       return;
     }
     openPrompt(index);
+  };
+
+  const openPlayAyah = (n: number) => {
+    setPlayReciterId(recitation.reciterId);
+    setPlayRiwayahId(recitation.riwayahId);
+    setPlayAyahPrompt(n);
+  };
+
+  const confirmPlayAyah = () => {
+    if (playAyahPrompt === null) return;
+    const n = playAyahPrompt;
+    const selectedRecitation = getRecitation(playReciterId, playRiwayahId);
+    if (playReciterId !== recitation.reciterId) onReciterChange(playReciterId);
+    if (playRiwayahId !== recitation.riwayahId) onRiwayahChange(playRiwayahId);
+    setPlayAyahPrompt(null);
+    setPendingPlayAyah({ n, reciterId: selectedRecitation.id });
   };
 
   const isWeb = !Capacitor.isNativePlatform();
@@ -597,31 +651,7 @@ export function ReadSection({
     if (!isWeb && window.getSelection()?.toString()) return;
     const index = surah.ayahs.findIndex((item) => item.n === n);
     if (index < 0) return;
-    // Single tap highlights the verse; a second tap within a short time plays it.
-    if (tapTimer.current !== null) {
-      window.clearTimeout(tapTimer.current);
-      tapTimer.current = null;
-      setHighlightedAyah(n);
-      if (!isWeb) playAyah(n);
-      return;
-    }
     setHighlightedAyah(n);
-    tapTimer.current = window.setTimeout(() => {
-      tapTimer.current = null;
-    }, 300);
-  };
-  const handleAyahDoubleClick = (n: number) => {
-    if (!isWeb) return;
-    const index = surah.ayahs.findIndex((item) => item.n === n);
-    if (index < 0) return;
-    try {
-      window.getSelection()?.removeAllRanges();
-    } catch (err) {
-      console.warn(err);
-      // ignore
-    }
-    setHighlightedAyah(n);
-    playAyah(n);
   };
 
   const listenOnline = () => {
@@ -807,53 +837,6 @@ export function ReadSection({
         hideNote={specialPage !== null}
         meta={specialPage ? undefined : (
           <div className="stepper-meta-row">
-            <div className="meta-reciter">
-              <label htmlFor="read-reciter-select" className="sr-only">
-                اختر القارئ
-              </label>
-              <select
-                ref={reciterSelectRef}
-                id="read-reciter-select"
-                className="meta-reciter-select"
-                value={recitation.reciterId}
-                onChange={(event) => onReciterChange(event.target.value)}
-              >
-                {offlineReciters.length > 0 && (
-                  <optgroup label="منزَّل على الجهاز">
-                    {offlineReciters.map((reciter) => (
-                      <option key={reciter.id} value={reciter.id}>
-                        {reciter.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                <optgroup label={offlineReciters.length > 0 ? 'بقية القراء' : 'القراء'}>
-                  {onlineReciters.map((reciter) => (
-                    <option key={reciter.id} value={reciter.id}>
-                      {reciter.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </div>
-            <div className="meta-riwayah">
-              <label htmlFor="read-riwayah-select" className="sr-only">
-                اختر الرواية
-              </label>
-              <select
-                ref={riwayahSelectRef}
-                id="read-riwayah-select"
-                className="meta-reciter-select"
-                value={recitation.riwayahId}
-                onChange={(event) => onRiwayahChange(event.target.value)}
-              >
-                {riwayat.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </div>
             <div className="meta-actions">
               <button
                 type="button"
@@ -1012,7 +995,6 @@ export function ReadSection({
                 className={`ayah ayah-click${isTarget ? ' is-target' : ''}${isHighlighted ? ' is-highlighted' : ''}${isPlaying ? ' is-playing' : ''}`}
                 data-ayah={ayah.n}
                 onClick={(event) => handleAyahClick(ayah.n, event)}
-                onDoubleClick={() => handleAyahDoubleClick(ayah.n)}
               >
                 <span className={`ayah-text${hideText ? ' is-hidden' : ''}`}>
                   {wordMode
@@ -1048,7 +1030,15 @@ export function ReadSection({
                           ),
                         )
                       : tajweedEnabled
-                        ? <span dangerouslySetInnerHTML={{ __html: tajweedHtml(ayah.text) }} />
+                        ? <span
+                            onClick={(event) => {
+                              const target = (event.target as HTMLElement).closest('.tajweed');
+                              if (!target) return;
+                              const label = target.getAttribute('title') || target.getAttribute('aria-label');
+                              if (label) setTajweedTip(label);
+                            }}
+                            dangerouslySetInnerHTML={{ __html: tajweedHtml(ayah.text) }}
+                          />
                         : ayah.text}
                 </span>{' '}
                 <button
@@ -1059,6 +1049,14 @@ export function ReadSection({
                   aria-label={`${isSaved ? 'إزالة' : 'حفظ'} الآية ${ayah.n} ${isSaved ? 'من' : 'في'} الآيات المحفوظة`}
                 >
                   {ayah.n}
+                </button>
+                <button
+                  type="button"
+                  className="ayah-play"
+                  onClick={() => openPlayAyah(ayah.n)}
+                  aria-label={`تشغيل الآية ${toArabicDigits(ayah.n)} من سورة ${surah.name}`}
+                >
+                  <PlayIcon size={14} />
                 </button>
                 <button
                   type="button"
@@ -1083,6 +1081,117 @@ export function ReadSection({
           </>
         )}
       </article>
+
+      {tajweedTip && (
+        <div className="read-confirm-overlay" onClick={() => setTajweedTip(null)}>
+          <div className="read-confirm tajweed-tip" role="dialog" aria-modal="true" aria-label="قاعدة تجويد">
+            <p className="read-confirm-text">{tajweedTip}</p>
+            <div className="read-confirm-actions">
+              <button type="button" className="soft-btn" autoFocus onClick={() => setTajweedTip(null)}>
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {playAyahPrompt !== null && (
+        <div className="read-confirm-overlay" onClick={() => setPlayAyahPrompt(null)}>
+          <div
+            className="read-confirm"
+            role="dialog"
+            aria-modal="true"
+            aria-label="اختيار القارئ والرواية"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="read-confirm-text">اختر القارئ والرواية ثم اضغط تشغيل</p>
+            <div className="meta-reciter">
+              <label htmlFor="play-reciter-select" className="sr-only">اختر القارئ</label>
+              <select
+                id="play-reciter-select"
+                className="meta-reciter-select"
+                value={playReciterId}
+                onChange={(event) => {
+                  setPlayReciterId(event.target.value);
+                  const next = getRiwayat(reciters.find((item) => item.id === event.target.value) ?? reciters[0]);
+                  if (next.length) setPlayRiwayahId(next[0].id);
+                }}
+              >
+                {offlineReciters.length > 0 && (
+                  <optgroup label="منزَّل على الجهاز">
+                    {offlineReciters.map((reciter) => (
+                      <option key={reciter.id} value={reciter.id}>
+                        {reciter.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label={offlineReciters.length > 0 ? 'بقية القراء' : 'القراء'}>
+                  {onlineReciters.map((reciter) => (
+                    <option key={reciter.id} value={reciter.id}>
+                      {reciter.name}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </div>
+            <div className="meta-riwayah">
+              <label htmlFor="play-riwayah-select" className="sr-only">اختر الرواية</label>
+              <select
+                id="play-riwayah-select"
+                className="meta-reciter-select"
+                value={playRiwayahId}
+                onChange={(event) => setPlayRiwayahId(event.target.value)}
+              >
+                {getRiwayat(reciters.find((item) => item.id === playReciterId) ?? reciters[0]).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="read-confirm-actions">
+              <button type="button" className="read-confirm-cancel" onClick={() => setPlayAyahPrompt(null)}>
+                إلغاء
+              </button>
+              <button type="button" className="read-confirm-play" onClick={confirmPlayAyah} autoFocus>
+                تشغيل
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {shareAyahTarget && (
+        <div className="read-confirm-overlay" onClick={closeShareAyah}>
+          <div
+            className="read-confirm"
+            role="dialog"
+            aria-modal="true"
+            aria-label="مشاركة الآية"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="read-confirm-text">إختر نوع الملف الذي تريد مشاركته</p>
+            <div className="read-confirm-actions">
+              <button
+                type="button"
+                className="soft-btn"
+                onClick={() => void shareAyahAsImage(shareAyahTarget)}
+              >
+                صورة
+              </button>
+              <button
+                type="button"
+                className="soft-btn"
+                autoFocus
+                onClick={() => void shareAyahAsText(shareAyahTarget)}
+              >
+                نص
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {pending && (
         <div className="read-confirm-overlay" onClick={closePrompt}>

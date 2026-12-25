@@ -14,6 +14,7 @@ type TafsirTab =
   | 'mizan'
   | 'muyassar'
   | 'jalalayn'
+  | 'compare'
   | 'tajweed'
   | 'fiqh'
   | 'nahj'
@@ -24,6 +25,7 @@ const TAFSIR_TABS: { id: TafsirTab; label: string }[] = [
   { id: 'mizan', label: 'تفسير الميزان' },
   { id: 'muyassar', label: 'التفسير الميسر' },
   { id: 'jalalayn', label: 'تفسير الجلالين' },
+  { id: 'compare', label: 'مقارنة التفسير' },
   { id: 'tajweed', label: 'أحكام التجويد' },
   { id: 'fiqh', label: 'الفقه' },
   { id: 'nahj', label: 'نهج البلاغة' },
@@ -116,7 +118,7 @@ function TafsirBioPage({ bio }: { bio: TafsirBio }) {
 
 
 /** Loads one local surah file and shows the ayah text with its tafsir. */
-function TafsirSurahBody({ edition, surah, active = true }: { edition: string; surah: number; active?: boolean }) {
+export function TafsirSurahBody({ edition, surah, active = true }: { edition: string; surah: number; active?: boolean }) {
   const [data, setData] = useState<TafsirSurah | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -437,6 +439,62 @@ function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio
   );
 }
 
+const TAFSIR_EDITION_OPTIONS = [
+  { id: 'mizan', edition: 'shia.mizan', title: 'الميزان' },
+  { id: 'muyassar', edition: 'ar.muyassar', title: 'الميسر' },
+  { id: 'jalalayn', edition: 'ar.jalalayn', title: 'الجلالين' },
+] as const;
+
+function TafsirComparePanel({ active }: { active: boolean }) {
+  const [editionA, setEditionA] = useState<string>('mizan');
+  const [editionB, setEditionB] = useState<string>('muyassar');
+  const [surah, setSurah] = useState<number>(1);
+
+  const defA = TAFSIR_EDITION_OPTIONS.find((item) => item.id === editionA) ?? TAFSIR_EDITION_OPTIONS[0];
+  const defB = TAFSIR_EDITION_OPTIONS.find((item) => item.id === editionB) ?? TAFSIR_EDITION_OPTIONS[1];
+
+  return (
+    <div className="tafsir-compare">
+      <section className="tafsir-sticky-nav" aria-label="اختيار التفسيرين">
+        <label className="tafsir-book-jump">
+          <span className="tafsir-jump-label">التفسير الأول:</span>
+          <select value={editionA} onChange={(event) => setEditionA(event.target.value)}>
+            {TAFSIR_EDITION_OPTIONS.map((item) => (
+              <option key={item.id} value={item.id}>{item.title}</option>
+            ))}
+          </select>
+        </label>
+        <label className="tafsir-book-jump">
+          <span className="tafsir-jump-label">التفسير الثاني:</span>
+          <select value={editionB} onChange={(event) => setEditionB(event.target.value)}>
+            {TAFSIR_EDITION_OPTIONS.map((item) => (
+              <option key={item.id} value={item.id}>{item.title}</option>
+            ))}
+          </select>
+        </label>
+        <label className="tafsir-book-jump">
+          <span className="tafsir-jump-label">السورة:</span>
+          <select value={surah} onChange={(event) => setSurah(Number(event.target.value))}>
+            {quran.surahs.map((item) => (
+              <option key={item.number} value={item.number}>{item.number}-{item.name}</option>
+            ))}
+          </select>
+        </label>
+      </section>
+      <div className="tafsir-compare-grid">
+        <article className="card misc-card tafsir-compare-col">
+          <header className="misc-head"><h3>{defA.title}</h3></header>
+          <TafsirSurahBody edition={defA.edition} surah={surah} active={active} />
+        </article>
+        <article className="card misc-card tafsir-compare-col">
+          <header className="misc-head"><h3>{defB.title}</h3></header>
+          <TafsirSurahBody edition={defB.edition} surah={surah} active={active} />
+        </article>
+      </div>
+    </div>
+  );
+}
+
 /** The «المكتبة» page: books and search as tabs. */
 export function TafsirSection({
   active,
@@ -483,6 +541,22 @@ export function TafsirSection({
           </section>
         );
       })}
+
+      {activeTab === 'compare' && (
+        <section
+          className="misc-block"
+          id="tafsir-panel-compare"
+          role="tabpanel"
+          aria-labelledby="tafsir-tab-compare"
+        >
+          <header className="misc-head">
+            <h2>مقارنة التفسير</h2>
+          </header>
+          <article className="card misc-card fiqh-card">
+            <TafsirComparePanel active={active} />
+          </article>
+        </section>
+      )}
 
       {activeTab === 'tajweed' && (
         <section

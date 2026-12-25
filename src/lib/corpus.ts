@@ -7,6 +7,7 @@ import {
   isPronounQueryTerm,
   normalizeArabic,
   queryTerms,
+  registerCorpusToken,
   rawWordTypeMask,
   registerWordSurface,
   termWordForms,
@@ -105,7 +106,10 @@ function buildCorpus(): Corpus {
   // Register every written word first, so word-type checks can use all stems.
   for (const surah of surahs) {
     for (const ayah of surah.ayahs) {
-      for (const part of ayah.simple.split(/\s+/)) registerWordSurface(part);
+      for (const part of ayah.simple.split(/\s+/)) {
+        registerWordSurface(part);
+        registerCorpusToken(part);
+      }
     }
   }
   for (const surah of surahs) {
