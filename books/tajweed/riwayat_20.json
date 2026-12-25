@@ -1,0 +1,28 @@
+{
+  "title": "الروايات العشرون المتواترة للقرآن الكريم",
+  "description": "قائمة مستقلة ومرتبة بالروايات العشرين المعتمدة عن القراء العشرة، مربوطة بمعرفات القراء والرواة.",
+  "total_qiraat": 10,
+  "total_riwayat": 20,
+  "riwayat": [
+    { "riwayah_id": 1, "riwayah_name": "قالون عن نافع", "narrator": "قالون", "reciter": "نافع المدني", "reciter_id": 1, "category": "القراءات السبع" },
+    { "riwayah_id": 2, "riwayah_name": "ورش عن نافع", "narrator": "ورش", "reciter": "نافع المدني", "reciter_id": 1, "category": "القراءات السبع" },
+    { "riwayah_id": 3, "riwayah_name": "البزي عن ابن كثير", "narrator": "البزي", "reciter": "ابن كثير المكي", "reciter_id": 2, "category": "القراءات السبع" },
+    { "riwayah_id": 4, "riwayah_name": "قنبل عن ابن كثير", "narrator": "قنبل", "reciter": "ابن كثير المكي", "reciter_id": 2, "category": "القراءات السبع" },
+    { "riwayah_id": 5, "riwayah_name": "الدوري عن أبي عمرو", "narrator": "الدوري", "reciter": "أبو عمرو البصري", "reciter_id": 3, "category": "القراءات السبع" },
+    { "riwayah_id": 6, "riwayah_name": "السوسي عن أبي عمرو", "narrator": "السوسي", "reciter": "أبو عمرو البصري", "reciter_id": 3, "category": "القراءات السبع" },
+    { "riwayah_id": 7, "riwayah_name": "هشام عن ابن عامر", "narrator": "هشام", "reciter": "ابن عامر الشامي", "reciter_id": 4, "category": "القراءات السبع" },
+    { "riwayah_id": 8, "riwayah_name": "ابن ذكوان عن ابن عامر", "narrator": "ابن ذكوان", "reciter": "ابن عامر الشامي", "reciter_id": 4, "category": "القراءات السبع" },
+    { "riwayah_id": 9, "riwayah_name": "شعبة عن عاصم", "narrator": "شعبة", "reciter": "عاصم الكوفي", "reciter_id": 5, "category": "القراءات السبع" },
+    { "riwayah_id": 10, "riwayah_name": "حفص عن عاصم", "narrator": "حفص", "reciter": "عاصم الكوفي", "reciter_id": 5, "category": "القراءات السبع" },
+    { "riwayah_id": 11, "riwayah_name": "خلف عن حمزة", "narrator": "خلف", "reciter": "حمزة الكوفي", "reciter_id": 6, "category": "القراءات السبع" },
+    { "riwayah_id": 12, "riwayah_name": "خلاد عن حمزة", "narrator": "خلاد", "reciter": "حمزة الكوفي", "reciter_id": 6, "category": "القراءات السبع" },
+    { "riwayah_id": 13, "riwayah_name": "أبو الحارث عن الكسائي", "narrator": "أبو الحارث", "reciter": "الكسائي الكوفي", "reciter_id": 7, "category": "القراءات السبع" },
+    { "riwayah_id": 14, "riwayah_name": "الدوري عن الكسائي", "narrator": "الدوري", "reciter": "الكسائي الكوفي", "reciter_id": 7, "category": "القراءات السبع" },
+    { "riwayah_id": 15, "riwayah_name": "ابن وردان عن أبي جعفر", "narrator": "ابن وردان", "reciter": "أبو جعفر المدني", "reciter_id": 8, "category": "القراءات الثلاث المتممة للعشر" },
+    { "riwayah_id": 16, "riwayah_name": "ابن جماز عن أبي جعفر", "narrator": "ابن جماز", "reciter": "أبو جعفر المدني", "reciter_id": 8, "category": "القراءات الثلاث المتممة للعشر" },
+    { "riwayah_id": 17, "riwayah_name": "رويس عن يعقوب", "narrator": "رويس", "reciter": "يعقوب الحضرمي", "reciter_id": 9, "category": "القراءات الثلاث المتممة للعشر" },
+    { "riwayah_id": 18, "riwayah_name": "روح عن يعقوب", "narrator": "روح", "reciter": "يعقوب الحضرمي", "reciter_id": 9, "category": "القراءات الثلاث المتممة للعشر" },
+    { "riwayah_id": 19, "riwayah_name": "إسحاق الوراق عن خلف العاشر", "narrator": "إسحاق الوراق", "reciter": "خلف العاشر", "reciter_id": 10, "category": "القراءات الثلاث المتممة للعشر" },
+    { "riwayah_id": 20, "riwayah_name": "إدريس الحداد عن خلف العاشر", "narrator": "إدريس الحداد", "reciter": "خلف العاشر", "reciter_id": 10, "category": "القراءات الثلاث المتممة للعشر" }
+  ]
+}

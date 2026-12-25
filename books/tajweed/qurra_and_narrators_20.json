@@ -1,0 +1,128 @@
+{
+  "title": "القراء العشرة ورواتهم العشرون",
+  "description": "قائمة معتمدة بالقراء العشرة ورواتهم العشرين مع الاسم الكامل، اللقب، البلد، وسنة الوفاة الهجرية.",
+  "qiraat_count": 10,
+  "riwayat_count": 20,
+  "qurra": [
+    {
+      "reciter_id": 1,
+      "reciter_name": "نافع المدني",
+      "reciter_full_name": "أبو رويم نافع بن عبد الرحمن بن أبي نعيم الليثي المدني",
+      "reciter_country": "المدينة المنورة",
+      "reciter_death_ah": 169,
+      "category": "القراءات السبع",
+      "narrators": [
+        { "riwayah_id": 1, "riwayah_title": "قالون عن نافع", "narrator_name": "قالون", "narrator_full_name": "أبو موسى عيسى بن مينا الزرقي", "narrator_country": "المدينة المنورة", "narrator_death_ah": 220 },
+        { "riwayah_id": 2, "riwayah_title": "ورش عن نافع", "narrator_name": "ورش", "narrator_full_name": "أبو سعيد عثمان بن سعيد القبطي المصري", "narrator_country": "مصر", "narrator_death_ah": 197 }
+      ]
+    },
+    {
+      "reciter_id": 2,
+      "reciter_name": "ابن كثير المكي",
+      "reciter_full_name": "أبو معبد عبد الله بن كثير الداري المكي",
+      "reciter_country": "مكة المكرمة",
+      "reciter_death_ah": 120,
+      "category": "القراءات السبع",
+      "narrators": [
+        { "riwayah_id": 3, "riwayah_title": "البزي عن ابن كثير", "narrator_name": "البزي", "narrator_full_name": "أبو الحسن أحمد بن محمد بن عبد الله البزي", "narrator_country": "مكة المكرمة", "narrator_death_ah": 250 },
+        { "riwayah_id": 4, "riwayah_title": "قنبل عن ابن كثير", "narrator_name": "قنبل", "narrator_full_name": "أبو عمر محمد بن عبد الرحمن المخزومي", "narrator_country": "مكة المكرمة", "narrator_death_ah": 291 }
+      ]
+    },
+    {
+      "reciter_id": 3,
+      "reciter_name": "أبو عمرو البصري",
+      "reciter_full_name": "زبان بن العلاء المازني البصري",
+      "reciter_country": "البصرة",
+      "reciter_death_ah": 154,
+      "category": "القراءات السبع",
+      "narrators": [
+        { "riwayah_id": 5, "riwayah_title": "الدوري عن أبي عمرو", "narrator_name": "الدوري", "narrator_full_name": "أبو عمر حفص بن عمر بن عبد العزيز الدوري الأزدي", "narrator_country": "بغداد", "narrator_death_ah": 246 },
+        { "riwayah_id": 6, "riwayah_title": "السوسي عن أبي عمرو", "narrator_name": "السوسي", "narrator_full_name": "أبو شعيب صالح بن زياد السوسي الرقي", "narrator_country": "الرقة", "narrator_death_ah": 261 }
+      ]
+    },
+    {
+      "reciter_id": 4,
+      "reciter_name": "ابن عامر الشامي",
+      "reciter_full_name": "أبو عمران عبد الله بن عامر اليحصبي الشامي",
+      "reciter_country": "دمشق",
+      "reciter_death_ah": 118,
+      "category": "القراءات السبع",
+      "narrators": [
+        { "riwayah_id": 7, "riwayah_title": "هشام عن ابن عامر", "narrator_name": "هشام", "narrator_full_name": "أبو الوليد هشام بن عمار السلمي الدمشقي", "narrator_country": "دمشق", "narrator_death_ah": 245 },
+        { "riwayah_id": 8, "riwayah_title": "ابن ذكوان عن ابن عامر", "narrator_name": "ابن ذكوان", "narrator_full_name": "أبو عمرو عبد الله بن أحمد بن بشير بن ذكوان القرشي الدمشقي", "narrator_country": "دمشق", "narrator_death_ah": 242 }
+      ]
+    },
+    {
+      "reciter_id": 5,
+      "reciter_name": "عاصم الكوفي",
+      "reciter_full_name": "أبو بكر عاصم بن أبي النجود بهدلة الأسدي الكوفي",
+      "reciter_country": "الكوفة",
+      "reciter_death_ah": 127,
+      "category": "القراءات السبع",
+      "narrators": [
+        { "riwayah_id": 9, "riwayah_title": "شعبة عن عاصم", "narrator_name": "شعبة", "narrator_full_name": "أبو بكر شعبة بن عياش بن سالم الحناط الكوفي", "narrator_country": "الكوفة", "narrator_death_ah": 193 },
+        { "riwayah_id": 10, "riwayah_title": "حفص عن عاصم", "narrator_name": "حفص", "narrator_full_name": "أبو عمر حفص بن سليمان بن المغيرة الأسدي الكوفي", "narrator_country": "الكوفة", "narrator_death_ah": 180 }
+      ]
+    },
+    {
+      "reciter_id": 6,
+      "reciter_name": "حمزة الكوفي",
+      "reciter_full_name": "أبو عمارة حمزة بن حبيب الزيات التيمي الكوفي",
+      "reciter_country": "الكوفة",
+      "reciter_death_ah": 156,
+      "category": "القراءات السبع",
+      "narrators": [
+        { "riwayah_id": 11, "riwayah_title": "خلف عن حمزة", "narrator_name": "خلف", "narrator_full_name": "أبو محمد خلف بن هشام البزار البغدادي", "narrator_country": "بغداد", "narrator_death_ah": 229 },
+        { "riwayah_id": 12, "riwayah_title": "خلاد عن حمزة", "narrator_name": "خلاد", "narrator_full_name": "أبو عيسى خلاد بن خالد الصيرفي الكوفي", "narrator_country": "الكوفة", "narrator_death_ah": 220 }
+      ]
+    },
+    {
+      "reciter_id": 7,
+      "reciter_name": "الكسائي الكوفي",
+      "reciter_full_name": "أبو الحسن علي بن حمزة الأسدي الكوفي",
+      "reciter_country": "الكوفة",
+      "reciter_death_ah": 189,
+      "category": "القراءات السبع",
+      "narrators": [
+        { "riwayah_id": 13, "riwayah_title": "أبو الحارث عن الكسائي", "narrator_name": "أبو الحارث", "narrator_full_name": "أبو الحارث الليث بن خالد المروزي البغدادي", "narrator_country": "بغداد", "narrator_death_ah": 240 },
+        { "riwayah_id": 14, "riwayah_title": "الدوري عن الكسائي", "narrator_name": "الدوري", "narrator_full_name": "أبو عمر حفص بن عمر بن عبد العزيز الدوري الأزدي", "narrator_country": "بغداد", "narrator_death_ah": 246 }
+      ]
+    },
+    {
+      "reciter_id": 8,
+      "reciter_name": "أبو جعفر المدني",
+      "reciter_full_name": "يزيد بن القعقاع المخزومي المدني",
+      "reciter_country": "المدينة المنورة",
+      "reciter_death_ah": 130,
+      "category": "القراءات الثلاث المتممة للعشر",
+      "narrators": [
+        { "riwayah_id": 15, "riwayah_title": "ابن وردان عن أبي جعفر", "narrator_name": "ابن وردان", "narrator_full_name": "أبو الحارث عيسى بن وردان الحذاء المدني", "narrator_country": "المدينة المنورة", "narrator_death_ah": 160 },
+        { "riwayah_id": 16, "riwayah_title": "ابن جماز عن أبي جعفر", "narrator_name": "ابن جماز", "narrator_full_name": "أبو الربيع سليمان بن مسلم بن جماز الزهري المدني", "narrator_country": "المدينة المنورة", "narrator_death_ah": 170 }
+      ]
+    },
+    {
+      "reciter_id": 9,
+      "reciter_name": "يعقوب الحضرمي",
+      "reciter_full_name": "أبو محمد يعقوب بن إسحاق بن زيد الحضرمي البصري",
+      "reciter_country": "البصرة",
+      "reciter_death_ah": 205,
+      "category": "القراءات الثلاث المتممة للعشر",
+      "narrators": [
+        { "riwayah_id": 17, "riwayah_title": "رويس عن يعقوب", "narrator_name": "رويس", "narrator_full_name": "أبو عبد الله محمد بن المتوكل اللؤلؤي البصري", "narrator_country": "البصرة", "narrator_death_ah": 238 },
+        { "riwayah_id": 18, "riwayah_title": "روح عن يعقوب", "narrator_name": "روح", "narrator_full_name": "أبو الحسن روح بن عبد المؤمن الهذلي البصري", "narrator_country": "البصرة", "narrator_death_ah": 234 }
+      ]
+    },
+    {
+      "reciter_id": 10,
+      "reciter_name": "خلف العاشر",
+      "reciter_full_name": "أبو محمد خلف بن هشام بن ثعلب البزار البغدادي",
+      "reciter_country": "بغداد",
+      "reciter_death_ah": 229,
+      "category": "القراءات الثلاث المتممة للعشر",
+      "narrators": [
+        { "riwayah_id": 19, "riwayah_title": "إسحاق الوراق عن خلف العاشر", "narrator_name": "إسحاق الوراق", "narrator_full_name": "أبو يعقوب إسحاق بن إبراهيم بن عثمان المروزي ثم البغدادي", "narrator_country": "بغداد", "narrator_death_ah": 286 },
+        { "riwayah_id": 20, "riwayah_title": "إدريس الحداد عن خلف العاشر", "narrator_name": "إدريس الحداد", "narrator_full_name": "أبو الحسن إدريس بن عبد الكريم الحداد البغدادي", "narrator_country": "بغداد", "narrator_death_ah": 292 }
+      ]
+    }
+  ]
+}

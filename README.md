@@ -29,6 +29,11 @@ books/
     en-yusufali/{1..114,index}.jsonz
   mafatih/book.json
   nahj/book.json
+  tajweed/riwayat_20.json
+  tajweed/riwayatTajweed20.json
+  tajweed/qurra_and_narrators_20.json
+  history/islamicHistory12.json
+  fiqh/fiqhEncyclopedia.json
   version.json
 ```
 
