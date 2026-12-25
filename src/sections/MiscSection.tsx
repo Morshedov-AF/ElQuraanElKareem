@@ -1,30 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
 import { IMAMS, IMAMS_INTRO, PROPHET_BIO } from '../data/misc';
-import { TAJWEED_DETAIL, TAJWEED_REVIEW } from '../data/tajweed';
-import type { TajweedBlock, TajweedItem } from '../data/tajweed';
 import riwayatData from '../data/riwayat_20.json';
+import tajweedBookData from '../data/riwayatTajweed20.json';
+import islamicHistoryData from '../data/islamicHistory12.json';
 import qurraData from '../data/qurra_and_narrators_20.json';
-import { FIQH } from '../data/fiqh';
-import { FIQH_REFERENCES, FIQH_SECTION_TITLES } from '../data/fiqhReferences';
+import fiqhEncyclopediaData from '../data/fiqhEncyclopedia.json';
+import marajiBiosData from '../data/marajiBios.json';
 import { formatNumber } from '../lib/arabic';
+import { describeBookError, loadBookFile } from '../lib/remoteBooks';
 import { Fold } from '../components/Fold';
-import { MafatihBook } from '../components/MafatihBook';
 import {
   getHighlightRanges,
+  normalizeArabic,
   searchMafatihBooks,
   type CrossMafatihSearchResult,
 } from '../lib/mafatih';
+import { fetchTafsirIndex, TAFSIR_EDITIONS } from '../lib/tafsirFetch';
 
-type MiscTab = 'prophet' | 'tajweed' | 'fiqh' | 'mafatih' | 'nahj' | 'booksearch';
+type MiscTab = 'prophet' | 'history';
 
 const MISC_TABS: { id: MiscTab; label: string }[] = [
   { id: 'prophet', label: 'السير الشريفة' },
-  { id: 'tajweed', label: 'أحكام التجويد' },
-  { id: 'fiqh', label: 'الفقه' },
-  { id: 'mafatih', label: 'مفاتيح الجنان' },
-  { id: 'nahj', label: 'نهج البلاغة' },
-  { id: 'booksearch', label: 'بحث في الكتب' },
+  { id: 'history', label: 'التاريخ الإسلامي' },
 ];
 
 /** Text with **bold** parts. */
@@ -41,78 +38,6 @@ function RichText({ text }: { text: string }) {
       )}
     </>
   );
-}
-
-function TajweedList({ items }: { items: TajweedItem[] }): ReactNode {
-  return (
-    <ul className="tajweed-list">
-      {items.map((item, index) => (
-        <li key={index}>
-          <RichText text={item.text} />
-          {item.items && <TajweedList items={item.items.map((text) => ({ text }))} />}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Renders one block of the detailed tajweed text or the review table. */
-function TajweedBlockView({ block }: { block: TajweedBlock }) {
-  switch (block.kind) {
-    case 'heading':
-      return (
-        <h3 className="tajweed-heading">
-          <RichText text={block.text} />
-        </h3>
-      );
-    case 'subheading':
-      return (
-        <h4 className="tajweed-subheading">
-          <RichText text={block.text} />
-        </h4>
-      );
-    case 'paragraph':
-      return (
-        <p className="tajweed-paragraph">
-          <RichText text={block.text} />
-        </p>
-      );
-    case 'note':
-      return (
-        <p className="tajweed-note">
-          <RichText text={block.text} />
-        </p>
-      );
-    case 'list':
-      return <TajweedList items={block.items} />;
-    case 'table':
-      return (
-        <div className="tajweed-table-wrap">
-          <table className="tajweed-table">
-            <thead>
-              <tr>
-                {block.headers.map((header) => (
-                  <th key={header} scope="col">
-                    <RichText text={header} />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {block.rows.map((row, rowIndex) => (
-                <tr key={rowIndex}>
-                  {row.map((cell, cellIndex) => (
-                    <td key={cellIndex}>
-                      <RichText text={cell} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
-  }
 }
 
 /* ---------- السير الشريفة: stacked accordion ---------- */
@@ -248,9 +173,204 @@ function ProphetPanel() {
   );
 }
 
-/* ---------- أحكام التجويد: stacked accordion ---------- */
+/* ---------- التاريخ الإسلامي: stacked accordion ---------- */
 
-function TajweedPanel() {
+interface HistoryItem {
+  heading: string;
+  details: string;
+}
+
+interface HistorySection {
+  section_title: string;
+  items: HistoryItem[];
+}
+
+interface HistoryStage {
+  stage_number: number;
+  stage_title: string;
+  sections: HistorySection[];
+}
+
+interface HistoryTimelineRow {
+  era: string;
+  figure: string;
+  rulers: string;
+  milestones: string;
+}
+
+const HISTORY_BOOK = islamicHistoryData as {
+  title: string;
+  subtitle: string;
+  sources: string[];
+  stages: HistoryStage[];
+  comparative_timeline: HistoryTimelineRow[];
+};
+
+function HistoryPanel() {
+  const [openId, setOpenId] = useState<string | null>('stage-1');
+  const toggle = useCallback((id: string) => {
+    setOpenId((current) => (current === id ? null : id));
+  }, []);
+
+  return (
+    <article className="card misc-card">
+      <p className="misc-lead">{HISTORY_BOOK.subtitle}</p>
+
+      <div className="fold-stack">
+        {HISTORY_BOOK.stages.map((stage, stageIndex) => {
+          const key = `stage-${stage.stage_number}`;
+          return (
+            <Fold
+              key={key}
+              sticky
+              title={stage.stage_title}
+              meta={`${formatNumber(stage.sections.length)} أقسام`}
+              open={openId === key}
+              onToggle={() => toggle(key)}
+            >
+              <div className="fold-stack fold-stack-sub">
+                {stage.sections.map((section, sectionIndex) => (
+                  <Fold
+                    key={section.section_title}
+                    nested
+                    title={section.section_title}
+                    defaultOpen={stageIndex === 0 && sectionIndex === 0}
+                  >
+                    <ul className="prophet-points">
+                      {section.items.map((item) => (
+                        <li key={item.heading}>
+                          <strong>{item.heading}:</strong> {item.details}
+                        </li>
+                      ))}
+                    </ul>
+                  </Fold>
+                ))}
+              </div>
+            </Fold>
+          );
+        })}
+
+        <Fold
+          sticky
+          title="الخط الزمني المقارن"
+          meta={`${formatNumber(HISTORY_BOOK.comparative_timeline.length)} حقبة`}
+          open={openId === 'timeline'}
+          onToggle={() => toggle('timeline')}
+        >
+          <div className="fold-stack fold-stack-sub">
+            {HISTORY_BOOK.comparative_timeline.map((row) => (
+              <Fold key={row.era} nested title={`${row.era} — ${row.figure}`}>
+                <dl className="imam-meta">
+                  <div>
+                    <dt>الحكام</dt>
+                    <dd>{row.rulers}</dd>
+                  </div>
+                </dl>
+                <p className="imam-bio">
+                  <strong>المحطات:</strong> {row.milestones}
+                </p>
+              </Fold>
+            ))}
+          </div>
+        </Fold>
+
+        <Fold
+          sticky
+          title="المصادر"
+          open={openId === 'sources'}
+          onToggle={() => toggle('sources')}
+        >
+          <p className="prophet-sources">{HISTORY_BOOK.sources.join('، ')}</p>
+        </Fold>
+      </div>
+    </article>
+  );
+}
+
+/* ---------- أحكام التجويد: body per riwayah ---------- */
+
+interface TajweedRule {
+  rule: string;
+  letters?: string | string[];
+  mnemonic?: string;
+  definition?: string;
+  examples?: string[];
+}
+
+interface TajweedChapter {
+  chapter_number: number;
+  chapter_title: string;
+  content?: string | string[] | { opening_modes?: string[]; notes?: string };
+  rules?: TajweedRule[];
+}
+
+interface TajweedBookRiwayah {
+  id: number;
+  riwayah: string;
+  reciter: string;
+  narrator: string;
+  chapters: TajweedChapter[];
+}
+
+const TAJWEED_BOOK = tajweedBookData as {
+  title: string;
+  description: string;
+  riwayat: TajweedBookRiwayah[];
+};
+
+function TajweedChapterView({ chapter }: { chapter: TajweedChapter }) {
+  const { content, rules } = chapter;
+  return (
+    <section className="tajweed-chapter">
+      {typeof content === 'string' && <p className="tajweed-paragraph">{content}</p>}
+      {Array.isArray(content) && (
+        <ul className="tajweed-list">
+          {content.map((item, index) => (
+            <li key={index}>{item}</li>
+          ))}
+        </ul>
+      )}
+      {content && typeof content === 'object' && !Array.isArray(content) && (
+        <>
+          {content.opening_modes && (
+            <ul className="tajweed-list">
+              {content.opening_modes.map((mode, index) => (
+                <li key={index}>{mode}</li>
+              ))}
+            </ul>
+          )}
+          {content.notes && <p className="tajweed-note">{content.notes}</p>}
+        </>
+      )}
+      {rules?.map((rule, index) => (
+        <div className="tajweed-rule" key={index}>
+          <h4 className="tajweed-subheading">{rule.rule}</h4>
+          {rule.letters && (
+            <p className="tajweed-paragraph">
+              <strong>الحروف: </strong>
+              {Array.isArray(rule.letters) ? rule.letters.join('، ') : rule.letters}
+            </p>
+          )}
+          {rule.mnemonic && (
+            <p className="tajweed-paragraph">
+              <strong>المجموعة: </strong>
+              {rule.mnemonic}
+            </p>
+          )}
+          {rule.definition && <p className="tajweed-paragraph">{rule.definition}</p>}
+          {rule.examples && (
+            <p className="tajweed-paragraph">
+              <strong>الأمثلة: </strong>
+              {rule.examples.join('، ')}
+            </p>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export function TajweedPanel() {
   const riwayat = riwayatData.riwayat as {
     riwayah_id: number;
     riwayah_name: string;
@@ -277,29 +397,70 @@ function TajweedPanel() {
   }[];
 
   const [riwayahId, setRiwayahId] = useState<number>(riwayat[0]?.riwayah_id ?? 1);
+  const [openChapterId, setOpenChapterId] = useState<string | null>('chapter-1');
+  const [tajweedDownloading, setTajweedDownloading] = useState(false);
+  const [tajweedDownloadMessage, setTajweedDownloadMessage] = useState<string | null>(null);
+  const [tajweedDownloadError, setTajweedDownloadError] = useState<string | null>(null);
+  const downloadTajweedBook = async () => {
+    setTajweedDownloading(true);
+    setTajweedDownloadMessage(null);
+    setTajweedDownloadError(null);
+    try {
+      await loadBookFile('tajweed/riwayatTajweed20.json');
+      await loadBookFile('tajweed/riwayat_20.json');
+      await loadBookFile('tajweed/qurra_and_narrators_20.json');
+      setTajweedDownloadMessage('تم تنزيل الكتاب وحفظه للاستخدام دون إنترنت.');
+    } catch (err) {
+      const message = describeBookError(err);
+      setTajweedDownloadError(message === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : message);
+    } finally {
+      setTajweedDownloading(false);
+    }
+  };
+  const toggleChapter = useCallback((id: string) => {
+    setOpenChapterId((current) => (current === id ? null : id));
+  }, []);
   const selectedRiwayah = riwayat.find((item) => item.riwayah_id === riwayahId) ?? riwayat[0];
   const selectedQari = qurra.find((item) => item.reciter_id === selectedRiwayah?.reciter_id);
   const selectedNarrator = selectedQari?.narrators.find(
     (item) => item.riwayah_id === selectedRiwayah?.riwayah_id,
   );
-
-  const [openId, setOpenId] = useState<string | null>('review');
-  const toggle = useCallback((id: string) => {
-    setOpenId((current) => (current === id ? null : id));
-  }, []);
+  const selectedBook = TAJWEED_BOOK.riwayat.find((item) => item.id === riwayahId) ?? TAJWEED_BOOK.riwayat[0];
 
   return (
     <article className="card misc-card tajweed-card">
-      <p className="misc-lead">{TAJWEED_DETAIL.intro}</p>
+      <p className="misc-lead">{TAJWEED_BOOK.description}</p>
+      <section className="tajweed-sticky-nav" aria-label="البحث والانتقال في التجويد">
+      <div className="tafsir-book-download">
+        <button
+          type="button"
+          className="soft-btn"
+          disabled={tajweedDownloading}
+          onClick={downloadTajweedBook}
+        >
+          {tajweedDownloading
+            ? 'جارٍ تنزيل الكتاب…'
+            : 'تنزيل الكتاب كاملاً'}
+        </button>
+        {tajweedDownloadMessage && (
+          <p className="mafatih-search-hint app-instruction">{tajweedDownloadMessage}</p>
+        )}
+        {tajweedDownloadError && (
+          <p className="mafatih-search-hint app-instruction">{tajweedDownloadError}</p>
+        )}
+      </div>
       <div className="tajweed-riwayah">
-        <label htmlFor="tajweed-riwayah-select" className="field-label">
+        <label htmlFor="tajweed-riwayah-select" className="fiqh-block-title">
           الرواية
         </label>
         <select
           id="tajweed-riwayah-select"
           className="surah-select"
           value={riwayahId}
-          onChange={(event) => setRiwayahId(Number(event.target.value))}
+          onChange={(event) => {
+            setRiwayahId(Number(event.target.value));
+            setOpenChapterId('chapter-1');
+          }}
         >
           {riwayat.map((item) => (
             <option key={item.riwayah_id} value={item.riwayah_id}>
@@ -338,96 +499,300 @@ function TajweedPanel() {
           <p className="fiqh-bio-text">الرواية: {selectedRiwayah?.riwayah_name}</p>
         </section>
       </div>
+      </section>
 
-      <div className="fold-stack">
-        <Fold
-          sticky
-          title={TAJWEED_REVIEW.title}
-          open={openId === 'review'}
-          onToggle={() => toggle('review')}
-        >
-          <p className="misc-lead">{TAJWEED_REVIEW.intro}</p>
-          <TajweedBlockView
-            block={{ kind: 'table', headers: TAJWEED_REVIEW.headers, rows: TAJWEED_REVIEW.rows }}
-          />
-        </Fold>
-      </div>
+      {selectedBook && (
+        <div className="tajweed-book">
+          <h3 className="fiqh-block-title" id="tajweed-book-title">
+            {selectedBook.riwayah}
+          </h3>
+          <div className="fold-stack">
+            {selectedBook.chapters.map((chapter, index) => {
+              const key = `chapter-${chapter.chapter_number}`;
+              return (
+                <Fold
+                  key={key}
+                  sticky
+                  title={chapter.chapter_title}
+                  open={openChapterId === key}
+                  onToggle={() => toggleChapter(key)}
+                  defaultOpen={index === 0}
+                >
+                  <TajweedChapterView chapter={chapter} />
+                </Fold>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </article>
   );
 }
 
 /* ---------- الفقه: stacked accordion ---------- */
 
-function FiqhPanel() {
-  const [openId, setOpenId] = useState<string | null>('1');
-  const [referenceName, setReferenceName] = useState<string>(FIQH_REFERENCES[0].name);
-  const reference = FIQH_REFERENCES.find((item) => item.name === referenceName) ?? FIQH_REFERENCES[0];
-  const honorific = reference.name.includes('فضل الله') ? 'رحمه الله' : 'دام ظله';
+const FIQH_ENCYCLOPEDIA = fiqhEncyclopediaData as {
+  maraji: {
+    id: number;
+    full_title: string;
+    name: string;
+    prayer: string;
+    status: string;
+    sections: {
+      section_number: number;
+      section_label: string;
+      section_title: string;
+      declared_books_count: number;
+      books: {
+        book_number: number;
+        book_title: string;
+        chapters: { chapter_title: string; ruling_summary: string }[];
+      }[];
+    }[];
+    comparison_table: {
+      caption: string;
+      columns: string[];
+      rows: {
+        issue_or_chapter: string;
+        marja_opinion: string;
+        khamenei_opinion_or_nature: string;
+      }[];
+    };
+  }[];
+};
+
+type MarjaBioItem = {
+  label: string;
+  description: string;
+  teachers?: Record<string, string[]>;
+};
+
+type MarjaBioSection = {
+  title: string;
+  description?: string;
+  items?: MarjaBioItem[];
+  works?: { title: string; details: string }[];
+};
+
+type MarjaBioScholar = {
+  name: string;
+  title: string;
+  birth_hijri: string;
+  birth_gregorian: number;
+  birth_place: string;
+  residence?: string;
+  death_hijri?: string;
+  death_gregorian?: number;
+  death_place?: string;
+  sections: MarjaBioSection[];
+};
+
+const MARAJI_BIOS = (marajiBiosData as { scholars: MarjaBioScholar[] }).scholars;
+
+/** First page of each marja in the fiqh tab: the scholar's biography. */
+function MarjaBioPage({ scholar }: { scholar: MarjaBioScholar }) {
+  const facts: { label: string; value: string }[] = [
+    {
+      label: 'الميلاد',
+      value: `${scholar.birth_hijri} (${scholar.birth_gregorian} م) — ${scholar.birth_place}`,
+    },
+  ];
+  if (scholar.death_hijri) {
+    facts.push({
+      label: 'الوفاة',
+      value: `${scholar.death_hijri} (${scholar.death_gregorian} م) — ${scholar.death_place}`,
+    });
+  }
+  if (scholar.residence) {
+    facts.push({ label: 'الإقامة', value: scholar.residence });
+  }
+  return (
+    <div className="tafsir-bio">
+      <header className="tafsir-bio-head">
+        <h3 className="tafsir-bio-title">{scholar.name}</h3>
+        {scholar.title && <p className="tafsir-bio-sub">{scholar.title}</p>}
+      </header>
+      <ul className="tafsir-bio-facts">
+        {facts.map((fact) => (
+          <li key={fact.label}>
+            <span>{fact.label}: </span>
+            {fact.value}
+          </li>
+        ))}
+      </ul>
+      {scholar.sections.map((section) => (
+        <section key={section.title} className="tafsir-bio-section">
+          <h4 className="tafsir-bio-section-title">{section.title}</h4>
+          {section.description && <p className="tafsir-bio-text">{section.description}</p>}
+          {section.items?.map((item) => (
+            <div key={item.label} className="tafsir-bio-entry">
+              <strong>{item.label}</strong>
+              <p>{item.description}</p>
+              {item.teachers &&
+                Object.entries(item.teachers).map(([group, names]) => (
+                  <div key={group}>
+                    <strong>{group}</strong>
+                    <ul className="tafsir-bio-list">
+                      {names.map((name) => (
+                        <li key={name}>{name}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+            </div>
+          ))}
+          {section.works && (
+            <ul className="tafsir-bio-works">
+              {section.works.map((work) => (
+                <li key={work.title}>
+                  <strong>{work.title}</strong>{' '}
+                  <span>{work.details}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export function FiqhPanel() {
+  const [selectedId, setSelectedId] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem('sakina:fiqh:selected');
+      const id = raw ? Number(raw) : NaN;
+      if (Number.isFinite(id) && FIQH_ENCYCLOPEDIA.maraji.some((m) => m.id === id)) return id;
+    } catch (err) {
+      console.warn(err);
+    }
+    return FIQH_ENCYCLOPEDIA.maraji[0]?.id ?? 1;
+  });
+  const [openId, setOpenId] = useState<string | null>('bio');
+  const [fiqhDownloading, setFiqhDownloading] = useState(false);
+  const [fiqhDownloadMessage, setFiqhDownloadMessage] = useState<string | null>(null);
+  const [fiqhDownloadError, setFiqhDownloadError] = useState<string | null>(null);
+  const downloadFiqhBook = async () => {
+    setFiqhDownloading(true);
+    setFiqhDownloadMessage(null);
+    setFiqhDownloadError(null);
+    try {
+      await loadBookFile('fiqh/fiqhEncyclopedia.json');
+      setFiqhDownloadMessage('تم تنزيل الكتاب وحفظه للاستخدام دون إنترنت.');
+    } catch (err) {
+      const message = describeBookError(err);
+      setFiqhDownloadError(message === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : message);
+    } finally {
+      setFiqhDownloading(false);
+    }
+  };
+  const marja =
+    FIQH_ENCYCLOPEDIA.maraji.find((item) => item.id === selectedId) ??
+    FIQH_ENCYCLOPEDIA.maraji[0];
+  const marjaBio = MARAJI_BIOS.find((scholar) => scholar.name === marja.name);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sakina:fiqh:selected', String(selectedId));
+    } catch (err) {
+      console.warn(err);
+    }
+  }, [selectedId]);
   const toggle = useCallback((id: string) => {
     setOpenId((current) => (current === id ? null : id));
   }, []);
 
   return (
-    <>
-      <div className="fiqh-reference">
-        <h3 className="fiqh-block-title" id="fiqh-reference-title">
-          المرجع
-        </h3>
-        <div
-          className="fiqh-reference-list"
-          role="radiogroup"
-          aria-labelledby="fiqh-reference-title"
+    <div className="fiqh-encyclopedia">
+      <section className="fiqh-sticky-nav" aria-label="البحث والانتقال في الفقه">
+      <div className="tafsir-book-download">
+        <button
+          type="button"
+          className="soft-btn"
+          disabled={fiqhDownloading}
+          onClick={downloadFiqhBook}
         >
-          {FIQH_REFERENCES.map((item) => {
-            const isActive = item.name === reference.name;
-            return (
-              <button
-                key={item.name}
-                type="button"
-                role="radio"
-                aria-checked={isActive}
-                className={`fiqh-reference-btn${isActive ? ' is-active' : ''}`}
-                onClick={() => setReferenceName(item.name)}
-              >
-                {item.name}
-              </button>
-            );
-          })}
-        </div>
-
-        <section className="fiqh-bio" aria-labelledby="fiqh-bio-title">
-          <h3 className="fiqh-block-title" id="fiqh-bio-title">
-            نبذة مختصرة
-          </h3>
-          <p className="fiqh-bio-text">
-            <RichText text={reference.bio} />
-          </p>
-        </section>
+          {fiqhDownloading ? 'جارٍ تنزيل الكتاب…' : 'تنزيل الكتاب كاملاً'}
+        </button>
+        {fiqhDownloadMessage && (
+          <p className="mafatih-search-hint app-instruction">{fiqhDownloadMessage}</p>
+        )}
+        {fiqhDownloadError && (
+          <p className="mafatih-search-hint app-instruction">{fiqhDownloadError}</p>
+        )}
       </div>
+      <div className="fiqh-reference">
+        <label htmlFor="fiqh-marja-select" className="fiqh-block-title">
+          المرجع
+        </label>
+        <select
+          id="fiqh-marja-select"
+          className="surah-select"
+          value={selectedId}
+          onChange={(event) => {
+            setSelectedId(Number(event.target.value));
+            setOpenId('bio');
+          }}
+        >
+          {FIQH_ENCYCLOPEDIA.maraji.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name} {item.prayer}
+            </option>
+          ))}
+        </select>
+      </div>
+      </section>
 
       <div className="fold-stack">
-        {FIQH_SECTION_TITLES.map((title, sectionIndex) => {
-          const key = String(sectionIndex + 1);
+        {marjaBio && (
+          <Fold
+            sticky
+            title="نبذة عن المرجع"
+            open={openId === 'bio'}
+            onToggle={() => toggle('bio')}
+          >
+            {openId === 'bio' && <MarjaBioPage scholar={marjaBio} />}
+          </Fold>
+        )}
+        {marja.sections.map((section) => {
+          const key = `section-${section.section_number}`;
           return (
             <Fold
               key={key}
               sticky
               title={
                 <>
-                  <span className="fiqh-section-no">{formatNumber(sectionIndex + 1)}</span>
-                  {title}
+                  <span className="fiqh-section-no">{formatNumber(section.section_number)}</span>
+                  {section.section_label} — {section.section_title}
                 </>
               }
+              meta={`${formatNumber(section.declared_books_count)} كتب`}
               open={openId === key}
               onToggle={() => toggle(key)}
             >
-              <ul className="fiqh-list">
-                {(reference.sections[sectionIndex] ?? []).map((point, pointIndex) => (
-                  <li key={pointIndex}>
-                    <RichText text={point} />
-                  </li>
+              <div className="fold-stack fold-stack-sub">
+                {section.books.map((book) => (
+                  <Fold
+                    key={`${section.section_number}-${book.book_number}`}
+                    nested
+                    title={
+                      <>
+                        <span className="fiqh-section-no">{formatNumber(book.book_number)}</span>
+                        {book.book_title}
+                      </>
+                    }
+                  >
+                    <ul className="fiqh-list">
+                      {book.chapters.map((chapter, chapterIndex) => (
+                        <li key={chapterIndex}>
+                          <strong>{chapter.chapter_title}:</strong>{' '}
+                          <RichText text={chapter.ruling_summary} />
+                        </li>
+                      ))}
+                    </ul>
+                  </Fold>
                 ))}
-              </ul>
+              </div>
             </Fold>
           );
         })}
@@ -436,73 +801,203 @@ function FiqhPanel() {
           sticky
           title={
             <>
-              <span className="fiqh-section-no">{formatNumber(FIQH_SECTION_TITLES.length + 1)}</span>
-              {FIQH.differenceTitle}
+              <span className="fiqh-section-no">{formatNumber(marja.sections.length + 1)}</span>
+              {marja.comparison_table.caption}
             </>
           }
-          open={openId === 'difference'}
-          onToggle={() => toggle('difference')}
+          open={openId === 'comparison'}
+          onToggle={() => toggle('comparison')}
         >
-          {reference.differences.length > 0 ? (
-            <>
-              <p className="misc-lead">
-                {`أبرز مواطن الاختلاف الفقهي بين سماحة السيد علي الحسيني الخامنئي (دام ظله) وسماحة ${reference.name} (${honorific}).`}
-              </p>
-              <div className="tajweed-table-wrap">
-                <table className="tajweed-table fiqh-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">المسألة الفقهية</th>
-                      <th scope="col">رأي السيد علي الحسيني الخامنئي (دام ظله)</th>
-                      <th scope="col">{`رأي ${reference.name} (${honorific})`}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {reference.differences.map((row, rowIndex) => (
-                      <tr key={rowIndex}>
-                        {row.map((cell, cellIndex) => (
-                          <td key={cellIndex}>{cell}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          ) : (
-            <p className="misc-lead fiqh-difference-note">
-              لا توجد نقاط خلاف مع نفسه؛ هذا عرض لفتاوى سماحة السيد علي الحسيني الخامنئي (دام ظله).
-            </p>
-          )}
+          <div className="tajweed-table-wrap">
+            <table className="tajweed-table fiqh-table">
+              <thead>
+                <tr>
+                  {marja.comparison_table.columns.map((column, columnIndex) => (
+                    <th key={columnIndex} scope="col">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {marja.comparison_table.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex}>
+                    <td>{row.issue_or_chapter}</td>
+                    <td>{row.marja_opinion}</td>
+                    <td>{row.khamenei_opinion_or_nature}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Fold>
       </div>
-
-      <footer className="fiqh-conclusion">
-        <h3 className="fiqh-section-title">
-          <span className="fiqh-section-no" aria-hidden="true">
-            ✦
-          </span>
-          {FIQH.conclusionTitle}
-        </h3>
-        <p className="fiqh-conclusion-text">{FIQH.conclusion.replace('{name}', reference.name)}</p>
-        <blockquote className="fiqh-dua">
-          <p className="fiqh-verse-text">{FIQH.dua}</p>
-        </blockquote>
-      </footer>
-    </>
+    </div>
   );
 }
 
-export function MiscSection({ active }: { active: boolean }) {
-  const [activeTab, setActiveTab] = useState<MiscTab>('prophet');
-  const [crossQuery, setCrossQuery] = useState('');
-  const [crossResults, setCrossResults] = useState<CrossMafatihSearchResult[]>([]);
-  const [crossLoading, setCrossLoading] = useState(false);
+type LibrarySearchTab = 'tajweed' | 'fiqh' | 'mafatih' | 'nahj';
 
-  const switchTab = useCallback((tab: MiscTab) => {
-    setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+type LibrarySearchHit =
+  | {
+      type: 'mafatih';
+      source: 'mafatih' | 'nahj';
+      bookTitle: string;
+      title: string;
+      snippet?: string;
+      page: number;
+      kindLabel: 'عنوان' | 'نص';
+    }
+  | {
+      type: 'tafsir';
+      bookTitle: string;
+      title: string;
+      snippet: string;
+      surah: number;
+    }
+  | {
+      type: 'tab';
+      tab: 'tajweed' | 'fiqh';
+      bookTitle: string;
+      title: string;
+      snippet: string;
+      marjaId?: number;
+    };
+
+/** Makes a short text window around the first match of the folded query. */
+function makeLibrarySnippet(text: string, folded: string): string | undefined {
+  const needle = folded.replace(/\s+/g, ' ').trim();
+  if (needle.length < 2) return undefined;
+  const norm = normalizeArabic(text);
+  const at = norm.text.replace(/\s+/g, ' ').indexOf(needle);
+  if (at < 0) return undefined;
+  const normAt = norm.text.indexOf(needle);
+  const idx = normAt >= 0 ? normAt : at;
+  const start = norm.map[Math.max(0, idx - 45)] ?? 0;
+  const end = (norm.map[Math.min(norm.text.length - 1, idx + needle.length + 75)] ?? text.length - 1) + 1;
+  return text.slice(start, end).trim();
+}
+
+/** Searches the local books: Tajweed and Fiqh. */
+function searchLocalLibrary(folded: string): LibrarySearchHit[] {
+  const hits: LibrarySearchHit[] = [];
+  const matches = (text: string) => normalizeArabic(text).text.includes(folded);
+
+  for (const riwayah of TAJWEED_BOOK.riwayat) {
+    for (const chapter of riwayah.chapters) {
+      const parts: string[] = [chapter.chapter_title];
+      const { content, rules } = chapter;
+      if (typeof content === 'string') parts.push(content);
+      else if (Array.isArray(content)) parts.push(...content);
+      else if (content) {
+        if (content.opening_modes) parts.push(...content.opening_modes);
+        if (content.notes) parts.push(content.notes);
+      }
+      if (rules) {
+        for (const rule of rules) {
+          parts.push(rule.rule);
+          if (rule.letters) parts.push(Array.isArray(rule.letters) ? rule.letters.join(' ') : rule.letters);
+          if (rule.mnemonic) parts.push(rule.mnemonic);
+          if (rule.definition) parts.push(rule.definition);
+          if (rule.examples) parts.push(...rule.examples);
+        }
+      }
+      const full = parts.join(' ');
+      if (!matches(full)) continue;
+      const snippet = makeLibrarySnippet(full, folded) ?? chapter.chapter_title;
+      hits.push({
+        type: 'tab',
+        tab: 'tajweed',
+        bookTitle: 'أحكام التجويد',
+        title: `${riwayah.riwayah} — ${chapter.chapter_title}`,
+        snippet,
+      });
+    }
+  }
+
+  for (const marja of FIQH_ENCYCLOPEDIA.maraji) {
+    const marjaLabel = `${marja.name} ${marja.prayer}`;
+    if (matches(marjaLabel)) {
+      hits.push({
+        type: 'tab',
+        tab: 'fiqh',
+        bookTitle: 'الفقه',
+        title: marjaLabel,
+        snippet: makeLibrarySnippet(marjaLabel, folded) ?? marjaLabel,
+      });
+    }
+    for (const section of marja.sections) {
+      const sectionTitle = `${section.section_label} — ${section.section_title}`;
+      for (const book of section.books) {
+        const bookFull = `${sectionTitle} ${book.book_title} ${book.chapters
+          .map((chapter) => `${chapter.chapter_title} ${chapter.ruling_summary}`)
+          .join(' ')}`;
+        if (!matches(bookFull)) continue;
+        hits.push({
+          type: 'tab',
+          tab: 'fiqh',
+          bookTitle: 'الفقه',
+          title: `${marja.name} — ${book.book_title}`,
+          snippet: makeLibrarySnippet(bookFull, folded) ?? book.book_title,
+        });
+      }
+    }
+    const comparisonFull = `${marja.comparison_table.caption} ${marja.comparison_table.columns.join(' ')} ${marja.comparison_table.rows
+      .map((row) => `${row.issue_or_chapter} ${row.marja_opinion} ${row.khamenei_opinion_or_nature}`)
+      .join(' ')}`;
+    if (matches(comparisonFull)) {
+      hits.push({
+        type: 'tab',
+        tab: 'fiqh',
+        bookTitle: 'الفقه',
+        title: `${marja.name} — ${marja.comparison_table.caption}`,
+        snippet: makeLibrarySnippet(comparisonFull, folded) ?? marja.comparison_table.caption,
+      });
+    }
+  }
+
+  for (const scholar of MARAJI_BIOS) {
+    const marja = FIQH_ENCYCLOPEDIA.maraji.find((item) => item.name === scholar.name);
+    const parts: string[] = [scholar.name, scholar.title];
+    for (const section of scholar.sections) {
+      parts.push(section.title);
+      if (section.description) parts.push(section.description);
+      for (const item of section.items ?? []) {
+        parts.push(item.label, item.description);
+        if (item.teachers) {
+          for (const [group, names] of Object.entries(item.teachers)) {
+            parts.push(group, ...names);
+          }
+        }
+      }
+      for (const work of section.works ?? []) {
+        parts.push(work.title, work.details);
+      }
+    }
+    const full = parts.join(' ');
+    if (!matches(full)) continue;
+    hits.push({
+      type: 'tab',
+      tab: 'fiqh',
+      bookTitle: 'الفقه',
+      title: `${scholar.name} — نبذة عن المرجع`,
+      snippet: makeLibrarySnippet(full, folded) ?? scholar.name,
+      marjaId: marja?.id,
+    });
+  }
+  return hits;
+}
+
+export function BookSearchPanel({
+  onOpenSource,
+  onOpenAyah,
+}: {
+  onOpenSource: (tab: LibrarySearchTab) => void;
+  onOpenAyah: (surah: number, ayah: number) => void;
+}) {
+  const [crossQuery, setCrossQuery] = useState('');
+  const [crossResults, setCrossResults] = useState<LibrarySearchHit[]>([]);
+  const [crossLoading, setCrossLoading] = useState(false);
 
   useEffect(() => {
     const q = crossQuery.trim();
@@ -511,37 +1006,103 @@ export function MiscSection({ active }: { active: boolean }) {
       setCrossLoading(false);
       return;
     }
+    const folded = normalizeArabic(q).text.replace(/\s+/g, ' ').trim();
+    if (folded.length < 2) {
+      setCrossResults([]);
+      setCrossLoading(false);
+      return;
+    }
     let cancelled = false;
+    const controller = new AbortController();
     setCrossLoading(true);
-    searchMafatihBooks(q)
-      .then((results) => {
-        if (!cancelled) {
-          setCrossResults(results);
-          setCrossLoading(false);
+
+    const tafsirHits = Promise.all(
+      TAFSIR_EDITIONS.map(async (edition) => {
+        try {
+          const index = await fetchTafsirIndex(edition.id, controller.signal);
+          const out: LibrarySearchHit[] = [];
+          for (const row of index ?? []) {
+            const snippet = makeLibrarySnippet(row.text, folded);
+            if (!snippet) continue;
+            out.push({
+              type: 'tafsir',
+              bookTitle: edition.label,
+              title: `سورة ${row.surah}`,
+              snippet,
+              surah: row.surah,
+            });
+            if (out.length >= 10) break;
+          }
+          return out;
+        } catch (err) {
+          if ((err as { name?: string })?.name === 'AbortError') return [];
+          console.warn(err);
+          return [];
         }
-      })
-      .catch(() => {
-        if (!cancelled) setCrossLoading(false);
-      });
+      }),
+    ).then((lists) => lists.flat());
+
+    Promise.all([
+      searchMafatihBooks(q, 40).catch((err) => {
+        console.warn(err);
+        return [] as CrossMafatihSearchResult[];
+      }),
+      tafsirHits,
+    ]).then(([mafatihHits, tafsirResults]) => {
+      if (cancelled) return;
+      const localHits = searchLocalLibrary(folded);
+      const mapped: LibrarySearchHit[] = mafatihHits.map((hit) => ({
+        type: 'mafatih',
+        source: hit.source,
+        bookTitle: hit.bookTitle,
+        title: hit.title,
+        snippet: hit.snippet,
+        page: hit.page,
+        kindLabel: hit.kind === 'title' ? 'عنوان' : 'نص',
+      }));
+      setCrossResults([
+        ...localHits,
+        ...tafsirResults,
+        ...mapped,
+      ]);
+      setCrossLoading(false);
+    });
+
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [crossQuery]);
 
-  const openCrossResult = useCallback(
-    (result: CrossMafatihSearchResult) => {
-      try {
-        localStorage.setItem(
-          `sakina:mafatih:open:${result.source}`,
-          JSON.stringify({ page: result.page, term: crossQuery.trim() }),
-        );
-      } catch (err) {
-        console.warn(err);
-        // Ignore storage failures.
+  const openResult = useCallback(
+    (result: LibrarySearchHit) => {
+      if (result.type === 'mafatih') {
+        try {
+          localStorage.setItem(
+            `sakina:mafatih:open:${result.source}`,
+            JSON.stringify({ page: result.page, term: crossQuery.trim() }),
+          );
+        } catch (err) {
+          console.warn(err);
+          // Ignore storage failures.
+        }
+        onOpenSource(result.source);
+        return;
       }
-      switchTab(result.source === 'mafatih' ? 'mafatih' : 'nahj');
+      if (result.type === 'tafsir') {
+        onOpenAyah(result.surah, 1);
+        return;
+      }
+      if (result.tab === 'fiqh' && result.marjaId) {
+        try {
+          localStorage.setItem('sakina:fiqh:selected', String(result.marjaId));
+        } catch (err) {
+          console.warn(err);
+        }
+      }
+      onOpenSource(result.tab);
     },
-    [switchTab],
+    [crossQuery, onOpenAyah, onOpenSource],
   );
 
   const highlightText = (text: string, q: string): React.ReactNode => {
@@ -563,6 +1124,77 @@ export function MiscSection({ active }: { active: boolean }) {
   };
 
   return (
+    <article className="card misc-card mafatih-card">
+      <div className="mafatih-search-box" role="search">
+        <label className="mafatih-jump-label" htmlFor="cross-book-search-input">
+          ابحث في جميع كتب المكتبة
+        </label>
+        <input
+          id="cross-book-search-input"
+          type="search"
+          className="ayah-jump-input mafatih-search-input"
+          placeholder="اكتب كلمة أو أكثر…"
+          value={crossQuery}
+          onChange={(event) => setCrossQuery(event.target.value)}
+          autoComplete="off"
+        />
+        {crossQuery.trim().length === 1 && (
+          <p className="mafatih-search-hint app-instruction">اكتب حرفين على الأقل للبحث.</p>
+        )}
+        {crossQuery.trim().length >= 2 && (
+          <div className="mafatih-search-results" aria-live="polite">
+            {crossLoading ? (
+              <p className="mafatih-search-hint app-instruction">جارٍ البحث…</p>
+            ) : crossResults.length === 0 ? (
+              <p className="mafatih-search-hint app-instruction">لا توجد نتائج مطابقة.</p>
+            ) : (
+              <>
+                <p className="mafatih-search-hint app-instruction">
+                  {formatNumber(crossResults.length)} نتيجة
+                </p>
+                <ol className="mafatih-search-list">
+                  {crossResults.map((result, i) => (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        className="mafatih-search-item"
+                        onClick={() => openResult(result)}
+                        aria-label={`فتح ${result.bookTitle}`}
+                      >
+                        <span className="mafatih-search-item-head">
+                          <span className="mafatih-search-kind">{result.bookTitle}</span>
+                          {result.type === 'mafatih' && (
+                            <span className="mafatih-search-kind">{result.kindLabel}</span>
+                          )}
+                          <span className="mafatih-search-title">
+                            {highlightText(result.title, crossQuery)}
+                          </span>
+                          {result.type === 'mafatih' && (
+                            <span className="mafatih-toc-page">صفحة {formatNumber(result.page)}</span>
+                          )}
+                        </span>
+                        {result.snippet && (
+                          <span className="mafatih-search-snippet">
+                            {highlightText(result.snippet, crossQuery)}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function MiscSection({ active }: { active: boolean }) {
+  const [activeTab, setActiveTab] = useState<MiscTab>('prophet');
+
+  return (
     <section className="section misc-section" id="misc" hidden={!active} aria-label="متفرقات">
       <div className="misc-tabs" role="tablist" aria-label="أقسام متفرقات">
         {MISC_TABS.map((tab) => {
@@ -576,7 +1208,7 @@ export function MiscSection({ active }: { active: boolean }) {
               className={`misc-tab${isActive ? ' is-active' : ''}`}
               aria-selected={isActive}
               aria-controls={`misc-panel-${tab.id}`}
-              onClick={() => switchTab(tab.id)}
+              onClick={() => setActiveTab(tab.id)}
             >
               {tab.label}
             </button>
@@ -598,137 +1230,17 @@ export function MiscSection({ active }: { active: boolean }) {
         </section>
       )}
 
-      {activeTab === 'tajweed' && (
+      {activeTab === 'history' && (
         <section
           className="misc-block"
-          id="misc-panel-tajweed"
+          id="misc-panel-history"
           role="tabpanel"
-          aria-labelledby="misc-tab-tajweed"
-        >
-          <TajweedPanel />
-        </section>
-      )}
-
-      {activeTab === 'fiqh' && (
-        <section
-          className="misc-block"
-          id="misc-panel-fiqh"
-          role="tabpanel"
-          aria-labelledby="misc-tab-fiqh"
-        >
-          <header className="misc-head fiqh-head">
-            <h2 id="misc-fiqh-title">الفقه</h2>
-            <blockquote className="fiqh-verse">
-              <p className="fiqh-verse-text">{FIQH.verse}</p>
-              <cite className="fiqh-verse-ref">{FIQH.verseRef}</cite>
-            </blockquote>
-          </header>
-          <article className="card misc-card fiqh-card" aria-labelledby="misc-fiqh-title">
-            <FiqhPanel />
-          </article>
-        </section>
-      )}
-
-      {activeTab === 'mafatih' && (
-        <section
-          className="misc-block"
-          id="misc-panel-mafatih"
-          role="tabpanel"
-          aria-labelledby="misc-tab-mafatih"
+          aria-labelledby="misc-tab-history"
         >
           <header className="misc-head">
-            <h2>مفاتيح الجنان</h2>
+            <h2 id="misc-history-title">{HISTORY_BOOK.title}</h2>
           </header>
-          <MafatihBook active={active && activeTab === 'mafatih'} />
-        </section>
-      )}
-
-      {activeTab === 'nahj' && (
-        <section
-          className="misc-block"
-          id="misc-panel-nahj"
-          role="tabpanel"
-          aria-labelledby="misc-tab-nahj"
-        >
-          <header className="misc-head">
-            <h2>نهج البلاغة</h2>
-          </header>
-          <MafatihBook active={active && activeTab === 'nahj'} source="nahj" />
-        </section>
-      )}
-
-      {activeTab === 'booksearch' && (
-        <section
-          className="misc-block"
-          id="misc-panel-booksearch"
-          role="tabpanel"
-          aria-labelledby="misc-tab-booksearch"
-        >
-          <header className="misc-head">
-            <h2>بحث في الكتب</h2>
-          </header>
-          <article className="card misc-card mafatih-card">
-            <div className="mafatih-search-box" role="search">
-              <label className="mafatih-jump-label" htmlFor="cross-book-search-input">
-                بحث في مفاتيح الجنان ونهج البلاغة
-              </label>
-              <input
-                id="cross-book-search-input"
-                type="search"
-                className="ayah-jump-input mafatih-search-input"
-                placeholder="اكتب كلمة أو أكثر…"
-                value={crossQuery}
-                onChange={(event) => setCrossQuery(event.target.value)}
-                autoComplete="off"
-              />
-              {crossQuery.trim().length === 1 && (
-                <p className="mafatih-search-hint app-instruction">اكتب حرفين على الأقل للبحث.</p>
-              )}
-              {crossQuery.trim().length >= 2 && (
-                <div className="mafatih-search-results" aria-live="polite">
-                  {crossLoading ? (
-                    <p className="mafatih-search-hint app-instruction">جارٍ البحث…</p>
-                  ) : crossResults.length === 0 ? (
-                    <p className="mafatih-search-hint app-instruction">لا توجد نتائج مطابقة.</p>
-                  ) : (
-                    <>
-                      <p className="mafatih-search-hint app-instruction">
-                        {formatNumber(crossResults.length)} نتيجة
-                      </p>
-                      <ol className="mafatih-search-list">
-                        {crossResults.map((result, i) => (
-                          <li key={`${result.source}-${result.kind}-${result.page}-${i}`}>
-                            <button
-                              type="button"
-                              className="mafatih-search-item"
-                              onClick={() => openCrossResult(result)}
-                              aria-label={`فتح ${result.bookTitle} صفحة ${result.page}`}
-                            >
-                              <span className="mafatih-search-item-head">
-                                <span className="mafatih-search-kind">{result.bookTitle}</span>
-                                <span className="mafatih-search-kind">
-                                  {result.kind === 'title' ? 'عنوان' : 'نص'}
-                                </span>
-                                <span className="mafatih-search-title">
-                                  {highlightText(result.title, crossQuery)}
-                                </span>
-                                <span className="mafatih-toc-page">صفحة {formatNumber(result.page)}</span>
-                              </span>
-                              {result.kind === 'text' && result.snippet && (
-                                <span className="mafatih-search-snippet">
-                                  {highlightText(result.snippet, crossQuery)}
-                                </span>
-                              )}
-                            </button>
-                          </li>
-                        ))}
-                      </ol>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          </article>
+          <HistoryPanel />
         </section>
       )}
     </section>

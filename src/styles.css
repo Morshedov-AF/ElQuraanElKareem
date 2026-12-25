@@ -775,6 +775,15 @@ button:disabled {
   box-decoration-break: clone;
 }
 
+/* Verse highlighted by a tap. */
+.ayah.is-highlighted {
+  background: linear-gradient(270deg, rgba(191, 219, 254, 0.95), rgba(191, 219, 254, 0.2)) center /
+    100% 74% no-repeat;
+  box-shadow: inset -3px 0 0 #3b82f6;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 .ayah-click,
 .ayah-listen {
   cursor: pointer;
@@ -782,7 +791,8 @@ button:disabled {
 
 /* The verse that is being recited now. */
 .ayah.is-playing,
-.ayah.is-target.is-playing {
+.ayah.is-target.is-playing,
+.ayah.is-highlighted.is-playing {
   background: linear-gradient(270deg, rgba(30, 91, 74, 0.2), rgba(30, 91, 74, 0.05)) center / 100% 74%
     no-repeat;
   box-shadow: inset -3px 0 0 var(--green);
@@ -929,6 +939,20 @@ button:disabled {
 
 .settings-section .settings-card:last-child {
   margin-bottom: 0;
+}
+
+.settings-card.settings-card-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.settings-card.settings-card-stack .settings-head {
+  width: 100%;
+}
+
+.settings-card.settings-card-stack > .mode-btn {
+  align-self: flex-start;
 }
 
 .settings-head {
@@ -3667,8 +3691,15 @@ button:disabled {
   box-shadow: inset -3px 0 0 var(--gold);
 }
 
+:root[data-theme='night'] .ayah.is-highlighted {
+  background: linear-gradient(270deg, rgba(59, 130, 246, 0.28), rgba(59, 130, 246, 0.06)) center /
+    100% 74% no-repeat;
+  box-shadow: inset -3px 0 0 #60a5fa;
+}
+
 :root[data-theme='night'] .ayah.is-playing,
-:root[data-theme='night'] .ayah.is-target.is-playing {
+:root[data-theme='night'] .ayah.is-target.is-playing,
+:root[data-theme='night'] .ayah.is-highlighted.is-playing {
   background: linear-gradient(270deg, rgba(124, 196, 168, 0.24), rgba(124, 196, 168, 0.05)) center /
     100% 74% no-repeat;
   box-shadow: inset -3px 0 0 var(--green);
@@ -4994,7 +5025,7 @@ button:disabled {
   margin: 0 0 6px;
   color: var(--ink);
   font-size: 0.82rem;
-  line-height: 1.8;
+  line-height: 1.9;
 }
 
 .tajweed-note {
@@ -5004,8 +5035,8 @@ button:disabled {
   border-radius: 8px;
   background: var(--gold-soft);
   color: var(--ink);
-  font-size: 0.8rem;
-  line-height: 1.75;
+  font-size: 0.82rem;
+  line-height: 1.9;
 }
 
 .tajweed-note strong {
@@ -6394,14 +6425,6 @@ button:disabled {
 
 /* ---------- Tafsir book tabs ---------- */
 
-.tafsir-book-author {
-  margin: 0 0 8px;
-  color: var(--gold-deep);
-  font-size: 0.8rem;
-  font-weight: 600;
-  line-height: 1.7;
-}
-
 .tafsir-book-jump {
   display: flex;
   align-items: center;
@@ -6410,6 +6433,16 @@ button:disabled {
   color: var(--ink);
   font-size: 1rem;
   font-weight: 700;
+}
+
+.tafsir-sticky-nav,
+.fiqh-sticky-nav,
+.tajweed-sticky-nav {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding: 6px 0;
+  background: transparent;
 }
 
 .tafsir-book-jump select {
@@ -6461,7 +6494,8 @@ button:disabled {
   padding-top: 6px;
   border-top: 1px dashed var(--gold);
   color: var(--ink);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
+  line-height: 1.9;
   line-height: 1.95;
   white-space: pre-wrap;
 }
@@ -6472,10 +6506,44 @@ button:disabled {
   font-size: 0.82rem;
 }
 
+/* First page of each tafsir tab: author or institution introduction. */
+.tafsir-bio { display: flex; flex-direction: column; gap: 10px; }
+.tafsir-bio-head { display: flex; flex-direction: column; gap: 2px; }
+.tafsir-bio-title { margin: 0; color: var(--green-deep); font-size: 1.05rem; font-weight: 700; line-height: 1.6; }
+.tafsir-bio-sub { margin: 0; color: var(--gold-deep); font-size: 0.8rem; font-weight: 600; line-height: 1.7; }
+.tafsir-bio-summary { margin: 0; color: var(--ink); font-size: 0.86rem; line-height: 1.95; }
+.tafsir-bio-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tafsir-bio-facts li { padding: 4px 10px; border: 1px solid var(--green-line); border-radius: 999px; background: var(--surface-2); color: var(--green-deep); font-size: 0.76rem; font-weight: 600; line-height: 1.7; }
+.tafsir-bio-facts span { color: var(--muted); font-weight: 600; }
+.tafsir-bio-section { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.tafsir-bio-section-title { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--gold); color: var(--green-deep); font-size: 0.9rem; font-weight: 700; line-height: 1.6; }
+.tafsir-bio-text { margin: 0 0 6px; color: var(--ink); font-size: 0.82rem; line-height: 1.9; }
+.tafsir-bio-text:last-child { margin-bottom: 0; }
+.tafsir-bio-entry { margin: 0 0 8px; }
+.tafsir-bio-entry:last-child { margin-bottom: 0; }
+.tafsir-bio-entry strong { display: block; color: var(--gold-deep); font-size: 0.8rem; font-weight: 700; line-height: 1.7; }
+.tafsir-bio-entry p { margin: 0; color: var(--ink); font-size: 0.82rem; line-height: 1.9; }
+.tafsir-bio-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.tafsir-bio-list li { position: relative; padding-inline-start: 14px; color: var(--ink); font-size: 0.82rem; line-height: 1.9; }
+.tafsir-bio-list li::before { content: '•'; position: absolute; inset-inline-start: 0; color: var(--gold-deep); font-weight: 700; }
+.tafsir-bio-works { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tafsir-bio-works li { padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.tafsir-bio-works strong { display: block; color: var(--green-deep); font-size: 0.84rem; font-weight: 700; line-height: 1.7; }
+.tafsir-bio-works span { display: block; color: var(--muted); font-size: 0.78rem; line-height: 1.85; }
+
 /* ---------- Fiqh tab ---------- */
 
 .fiqh-card {
   padding: 14px 14px 16px;
+  border: 1px solid var(--green-line);
+  background:
+    linear-gradient(180deg, var(--green-soft) 0, transparent 120px),
+    var(--surface);
+}
+
+/* Library book tabs: the default colors are the colors of the «التفسير الميسّر» tab. */
+.tafsir-section .card,
+.tafsir-section .mafatih-sticky-nav {
   border: 1px solid var(--green-line);
   background:
     linear-gradient(180deg, var(--green-soft) 0, transparent 120px),
@@ -6614,7 +6682,7 @@ button:disabled {
   margin: 0;
   color: var(--ink);
   font-size: 0.82rem;
-  line-height: 1.85;
+  line-height: 1.9;
 }
 
 .fiqh-bio-text strong {
@@ -6678,7 +6746,7 @@ button:disabled {
   padding-inline-start: 13px;
   color: var(--ink);
   font-size: 0.82rem;
-  line-height: 1.85;
+  line-height: 1.9;
 }
 
 .fiqh-list > li::before {
@@ -7365,15 +7433,6 @@ button:disabled {
   background: var(--green-hover);
 }
 
-/* Fiqh tab card title */
-.fiqh-title {
-  margin: 0 0 8px;
-  color: var(--green-deep);
-  font-size: clamp(1.15rem, 1rem + 0.7vw, 1.4rem);
-  font-weight: 700;
-  line-height: 1.5;
-}
-
 
 /* Compact layout: targeted spacing reductions (no global override). */
 .app-main {
@@ -7503,6 +7562,28 @@ button:disabled {
   font-size: 0.8rem;
 }
 
+.settings-card-stack .khatm-row,
+.settings-card-stack .khatm-status,
+.settings-card-stack .khatm-progress {
+  margin: 0;
+}
+
+/* Reading statistics: ranked days, same look as the surah rank list. */
+.settings-stats-rank .details-section-head {
+  margin: 4px 0 8px;
+}
+
+.settings-stats-rank .details-section-head h3 {
+  color: var(--green-deep);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.settings-stats-rank .details-section-head span {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
 .qibla-page { text-align: center; padding: 16px 0; }
 .qibla-page h2 { color: var(--green-deep); margin: 0 0 8px; }
 .qibla-bearing { font-size: 1.1rem; font-weight: 700; color: var(--green); margin: 8px 0; }
@@ -7530,7 +7611,8 @@ button:disabled {
 .info-note-saved { color: var(--green); font-size: 0.8rem; font-weight: 700; }
 
 /* Hifz spaced-repetition review */
-.hifz-page-head {
+.hifz-page-head,
+.bookmarks-page-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7539,7 +7621,8 @@ button:disabled {
   margin: 0 0 8px;
 }
 
-.hifz-page-head h2 {
+.hifz-page-head h2,
+.bookmarks-page-head h2 {
   margin: 0;
   color: var(--green-deep);
   font-size: clamp(1.1rem, 1rem + 0.5vw, 1.35rem);
@@ -7634,22 +7717,23 @@ button:disabled {
 .mafatih-toc-link:hover { border-color: var(--green-line); background: var(--green-soft); color: var(--green-deep); }
 .mafatih-toc-title { flex: 1; min-width: 0; }
 .mafatih-toc-page { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
-.mafatih-page-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.mafatih-page-bar { position: sticky; z-index: 7; display: flex; flex-direction: column; gap: 6px; margin: -4px 0 8px; padding: 6px 0; background: transparent; }
+.mafatih-page-turn { background: transparent; }
+.mafatih-page-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mafatih-page-turn { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.mafatih-page-turn .mode-btn { height: 34px; padding: 0 12px; font-size: 0.78rem; background: transparent; }
 .mafatih-page-count { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
 .mafatih-page-head { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); text-align: center; }
 .mafatih-chapter-label { display: block; margin-bottom: 2px; color: var(--gold-deep); font-size: 0.76rem; font-weight: 600; line-height: 1.6; }
 .mafatih-page-title { margin: 0; color: var(--green-deep); font-size: 1.1rem; font-weight: 700; line-height: 1.55; }
 .mafatih-body { font-family: var(--quran-font); font-size: 1.28rem; line-height: 2.05; color: var(--ink); }
 .mafatih-body p { margin: 0 0 0.55em; overflow-wrap: anywhere; }
-.mafatih-page-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.mafatih-page-links .mode-btn { height: 34px; padding: 0 12px; font-size: 0.78rem; }
-.mafatih-navigator { margin-top: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
 .mafatih-nav-title { margin: 0; color: var(--green-deep); font-size: 0.9rem; font-weight: 700; }
-.mafatih-nav-select-row { display: flex; flex-direction: column; gap: 4px; }
-.mafatih-nav-select-row .surah-select { height: 40px; font-size: 0.84rem; }
-.mafatih-nav-jump-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; }
-.mafatih-nav-arrows { display: flex; flex-wrap: wrap; gap: 6px; }
-.mafatih-nav-arrows .mode-btn { height: 34px; padding: 0 11px; font-size: 0.76rem; }
+.mafatih-sticky-nav { position: sticky; top: 114px; z-index: 24; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 18px -14px rgba(20, 45, 36, 0.5); }
+.mafatih-sticky-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.mafatih-sticky-row > * { flex: 1 1 220px; min-width: 0; }
+.mafatih-sticky-row .mafatih-jump-box { margin-top: 0; }
+.mafatih-sticky-nav .mafatih-search-results { max-height: 46vh; overflow-y: auto; }
 .mafatih-search-box { display: flex; flex-direction: column; gap: 4px; }
 .mafatih-search-input { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); }
 .mafatih-search-hint { margin: 2px 0 0; color: var(--muted); font-size: 0.76rem; }
@@ -7714,9 +7798,7 @@ html[data-contrast="high"] .soft-btn {
 .mafatih-toc-page,
 .misc-section,
 .tafsir-section,
-.read-confirm-card,
-.fiqh-title,
-.tafsir-book-author {
+.read-confirm-card {
   direction: rtl;
   text-align: right;
 }
@@ -7730,3 +7812,41 @@ p { line-height: var(--text-line-height, 1.6); zoom: var(--text-scale, 1); }
 .read-section p { line-height: inherit; }
 h1, h2, h3, h4, h5, h6, button, .app-instruction, .misc-lead, .toast, .download-error, .download-notice { zoom: var(--app-scale, 1); }
 .app-instruction, .misc-lead, .toast, .download-error, .download-notice { zoom: var(--app-scale, 1); }
+
+.tajweed-legend {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 12px;
+}
+
+.tajweed-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9em;
+}
+
+.tajweed-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.search-conflict-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid #d97706;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 14px;
+}

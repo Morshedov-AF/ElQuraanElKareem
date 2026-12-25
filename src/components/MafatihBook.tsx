@@ -58,24 +58,42 @@ export function MafatihBook({
     return Number.isFinite(value) && value >= 0 && value <= 3 ? value : 1;
   });
   const [searchKind, setSearchKind] = useState<'all' | 'title' | 'text'>('all');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
   const deferredQuery = useDeferredValue(query);
   const topRef = useRef<HTMLDivElement>(null);
+  const quickNavRef = useRef<HTMLElement>(null);
   const restoredRef = useRef(false);
+  const [quickNavHeight, setQuickNavHeight] = useState(0);
+
+  // Keep the page bar directly under the sticky search and jump section.
+  useEffect(() => {
+    if (!book) return;
+    const el = quickNavRef.current;
+    if (!el) return;
+    const update = () => setQuickNavHeight(el.getBoundingClientRect().height);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [book, page]);
 
   useEffect(() => {
     if (!active || book) return;
-    const controller = new AbortController();
+    let cancelled = false;
     setError(null);
-    fetchMafatihBook(source, controller.signal)
+    fetchMafatihBook(source)
       .then((data) => {
-        if (!controller.signal.aborted) setBook(data);
+        if (!cancelled) setBook(data);
       })
       .catch((err) => {
-        if ((err as { name?: string })?.name === 'AbortError') return;
+        if (cancelled || (err as { name?: string })?.name === 'AbortError') return;
         const message = describeBookError(err);
         setError(message === 'TIMEOUT' ? 'انتهت مهلة الاتصال. تحقق من الإنترنت وأعد المحاولة.' : message);
       });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [active, book, source, attempt]);
 
   const index = useMemo(() => (book ? buildMafatihIndex(book.toc) : []), [book]);
@@ -154,6 +172,20 @@ export function MafatihBook({
     [results, searchKind],
   );
 
+  const downloadBook = async () => {
+    setDownloading(true);
+    setDownloadMessage(null);
+    try {
+      await fetchMafatihBook(source);
+      setDownloadMessage('تم تنزيل الكتاب وحفظه للاستخدام دون إنترنت.');
+    } catch (err) {
+      const message = (err as { message?: string })?.message ?? 'تعذّر تنزيل الكتاب.';
+      setDownloadMessage(message);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   if (!active) return null;
   if (error) {
     return (
@@ -222,7 +254,7 @@ export function MafatihBook({
 
   const searchBox = (className: string) => (
     <div className={className} role="search" aria-label="بحث في الكتاب">
-      <label className="mafatih-jump-label" htmlFor="mafatih-search-input">
+      <label className="fiqh-block-title" htmlFor="mafatih-search-input">
         بحث في العناوين والنصوص
       </label>
       <input
@@ -303,7 +335,7 @@ export function MafatihBook({
 
   const pageField = (className: string) => (
     <div className={className}>
-      <label className="mafatih-jump-label" htmlFor="mafatih-page-input">
+      <label className="fiqh-block-title" htmlFor="mafatih-page-input">
         انتقال إلى صفحة
       </label>
       <div className="mafatih-jump-row">
@@ -328,23 +360,34 @@ export function MafatihBook({
     </div>
   );
 
+  const quickNav = (
+    <section className="mafatih-sticky-nav" aria-label="البحث والانتقال في الكتاب" ref={quickNavRef}>
+      <div className="mafatih-sticky-row">
+        {searchBox('mafatih-search-box')}
+        {pageField('mafatih-jump-box')}
+      </div>
+    </section>
+  );
+
   if (page === null) {
     return (
-      <article className="card misc-card mafatih-card" ref={topRef} tabIndex={-1}>
+      <>
+        {quickNav}
+        <article className="card misc-card mafatih-card" ref={topRef} tabIndex={-1}>
         <header className="mafatih-book-head">
-          <h3 className="mafatih-book-title">{book.title}</h3>
-          <p className="tafsir-book-author">{book.author}</p>
-          {book.version && (
-            <p className="tafsir-book-author">الإصدار {book.version}</p>
-          )}
-          {book.updateNotes && (
-            <p className="mafatih-search-hint app-instruction">{book.updateNotes}</p>
-          )}
-          <p className="misc-lead">
-            فهرس الكتاب: اختر بابًا أو عنوانًا للانتقال إلى صفحته. يمكنك أيضًا البحث أو الانتقال برقم الصفحة.
-          </p>
-          {searchBox('mafatih-search-box')}
-          {pageField('mafatih-jump-box')}
+          <div className="tafsir-book-download">
+            <button
+              type="button"
+              className="soft-btn"
+              disabled={downloading}
+              onClick={downloadBook}
+            >
+              {downloading ? 'جارٍ تنزيل الكتاب…' : 'تنزيل الكتاب كاملاً'}
+            </button>
+            {downloadMessage && (
+              <p className="mafatih-search-hint app-instruction">{downloadMessage}</p>
+            )}
+          </div>
         </header>
 
         {bookmarks.length > 0 && (
@@ -388,7 +431,8 @@ export function MafatihBook({
           ))}
         </nav>
         )}
-      </article>
+        </article>
+      </>
     );
   }
 
@@ -399,11 +443,23 @@ export function MafatihBook({
   const totalPages = book.endPage - book.startPage + 1;
 
   return (
-    <article className="card misc-card mafatih-card" ref={topRef} tabIndex={-1}>
-      <div className="mafatih-page-bar">
+    <>
+      {quickNav}
+      <article className="card misc-card mafatih-card" ref={topRef} tabIndex={-1}>
+      <section
+        className="mafatih-page-bar"
+        aria-label="أدوات الصفحة"
+        style={{ top: `calc(114px + ${quickNavHeight}px + 10px)` }}
+      >
+        <div className="mafatih-page-bar-top">
         <button type="button" className="soft-btn" onClick={showIndex}>
           الفهرس
         </button>
+        {next && (
+          <button type="button" className="mode-btn" onClick={() => goToPage(next)}>
+            التالي · صفحة {formatNumber(next)}
+          </button>
+        )}
         <span className="mafatih-page-count">
           صفحة {formatNumber(page)} من {formatNumber(book.endPage)} ·{' '}
           {formatNumber(page - book.startPage + 1)} من {formatNumber(totalPages)}
@@ -461,7 +517,17 @@ export function MafatihBook({
             أ+
           </button>
         </div>
-      </div>
+        </div>
+        {(previous || next) && (
+          <div className="mafatih-page-turn">
+            {previous && (
+              <button type="button" className="mode-btn" onClick={() => goToPage(previous)}>
+                السابق · صفحة {formatNumber(previous)}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
 
       <header className="mafatih-page-head">
         <span className="mafatih-chapter-label">{located.chapter}</span>
@@ -491,76 +557,7 @@ export function MafatihBook({
           placeholder="اكتب ملاحظتك هنا…"
         />
       </section>
-
-      <nav className="mafatih-page-links" aria-label="التنقل بين الصفحات">
-        {previous ? (
-          <button type="button" className="mode-btn" onClick={() => goToPage(previous)}>
-            السابق · صفحة {formatNumber(previous)}
-          </button>
-        ) : (
-          <span />
-        )}
-        <button type="button" className="mode-btn" onClick={showIndex}>
-          الفهرس
-        </button>
-        {next ? (
-          <button type="button" className="mode-btn" onClick={() => goToPage(next)}>
-            التالي · صفحة {formatNumber(next)}
-          </button>
-        ) : (
-          <span />
-        )}
-      </nav>
-
-      <section className="mafatih-navigator" aria-label="التنقل بين صفحات الكتاب">
-        <h4 className="mafatih-nav-title">التنقل بين الصفحات</h4>
-        <div className="mafatih-nav-select-row">
-          {searchBox('mafatih-search-box')}
-          <label className="mafatih-jump-label" htmlFor="mafatih-toc-select">
-            انتقال إلى عنوان
-          </label>
-          <select
-            id="mafatih-toc-select"
-            className="surah-select"
-            value={page}
-            onChange={(event) => goToPage(Number(event.target.value))}
-          >
-            {groups.map((group) => (
-              <optgroup key={group.title} label={group.title}>
-                {group.entries.map((entry) => (
-                  <option key={`${entry.page}-${entry.id}`} value={entry.page}>
-                    {entry.title} — صفحة {formatNumber(entry.page)}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-        <div className="mafatih-nav-jump-row">
-          {pageField('mafatih-jump-box')}
-          <div className="mafatih-nav-arrows">
-            <button
-              type="button"
-              className="mode-btn"
-              onClick={() => previous && goToPage(previous)}
-              disabled={!previous}
-            >
-              الصفحة السابقة
-            </button>
-            <button
-              type="button"
-              className="mode-btn"
-              onClick={() => next && goToPage(next)}
-              disabled={!next}
-            >
-              الصفحة التالية
-            </button>
-            <button type="button" className="mode-btn" onClick={showIndex}>
-              الفهرس
-            </button>
-          </div>
-        </div>
-      </section>
-    </article>
+      </article>
+    </>
   );
 }

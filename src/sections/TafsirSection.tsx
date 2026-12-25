@@ -1,43 +1,119 @@
 import { useCallback, useEffect, useState } from 'react';
-import { downloadTafsirBook, fetchTafsirSurah, fetchTafsirIndex, TAFSIR_EDITIONS, type TafsirSurah } from '../lib/tafsirFetch';
+import { downloadTafsirBook, fetchTafsirSurah, fetchTafsirIndex, type TafsirSurah } from '../lib/tafsirFetch';
 import { describeBookError, registerBookCacheReset } from '../lib/remoteBooks';
 import { formatNumber } from '../lib/arabic';
 import { quran } from '../lib/corpus';
 import { normalizeArabic } from '../lib/tafsirSearch.js';
 import { Fold } from '../components/Fold';
+import { MafatihBook } from '../components/MafatihBook';
 import { SectionTabs } from '../components/SectionTabs';
+import { BookSearchPanel, FiqhPanel, TajweedPanel } from './MiscSection';
+import { TAFSIR_BIOS, type TafsirBio } from '../data/tafsirBios';
 
-type TafsirTab = 'mizan' | 'muyassar' | 'jalalayn';
+type TafsirTab =
+  | 'mizan'
+  | 'muyassar'
+  | 'jalalayn'
+  | 'tajweed'
+  | 'fiqh'
+  | 'nahj'
+  | 'mafatih'
+  | 'booksearch';
 
 const TAFSIR_TABS: { id: TafsirTab; label: string }[] = [
   { id: 'mizan', label: 'تفسير الميزان' },
   { id: 'muyassar', label: 'التفسير الميسر' },
   { id: 'jalalayn', label: 'تفسير الجلالين' },
+  { id: 'tajweed', label: 'أحكام التجويد' },
+  { id: 'fiqh', label: 'الفقه' },
+  { id: 'nahj', label: 'نهج البلاغة' },
+  { id: 'mafatih', label: 'مفاتيح الجنان' },
+  { id: 'booksearch', label: 'بحث في الكتب' },
 ];
 
 interface TafsirBookDef {
   edition: string;
   title: string;
-  author: string;
+  bio: TafsirBio;
 }
 
 const TAFSIR_BOOKS: Record<'mizan' | 'muyassar' | 'jalalayn', TafsirBookDef> = {
   mizan: {
     edition: 'shia.mizan',
     title: 'الميزان في تفسير القرآن',
-    author: 'العلامة السيد محمد حسين الطباطبائي',
+    bio: TAFSIR_BIOS.mizan,
   },
   muyassar: {
     edition: 'ar.muyassar',
     title: 'التفسير الميسّر',
-    author: 'مجمع الملك فهد لطباعة المصحف الشريف',
+    bio: TAFSIR_BIOS.muyassar,
   },
   jalalayn: {
     edition: 'ar.jalalayn',
     title: 'تفسير الجلالين',
-    author: 'جلال الدين المحلي وجلال الدين السيوطي',
+    bio: TAFSIR_BIOS.jalalayn,
   },
 };
+
+/** First page of each tafsir tab: the author or institution introduction. */
+function TafsirBioPage({ bio }: { bio: TafsirBio }) {
+  return (
+    <div className="tafsir-bio">
+      <header className="tafsir-bio-head">
+        <h3 className="tafsir-bio-title">{bio.heading}</h3>
+        {bio.subtitle && <p className="tafsir-bio-sub">{bio.subtitle}</p>}
+      </header>
+      {bio.summary && <p className="tafsir-bio-summary">{bio.summary}</p>}
+      {bio.facts && bio.facts.length > 0 && (
+        <ul className="tafsir-bio-facts">
+          {bio.facts.map((fact) => (
+            <li key={fact.label}>
+              <span>{fact.label}: </span>
+              {fact.value}
+            </li>
+          ))}
+        </ul>
+      )}
+      {bio.sections.map((section) => (
+        <section key={section.heading} className="tafsir-bio-section">
+          <h4 className="tafsir-bio-section-title">{section.heading}</h4>
+          {section.text && <p className="tafsir-bio-text">{section.text}</p>}
+          {section.entries?.map((entry) => (
+            <div key={entry.label} className="tafsir-bio-entry">
+              <strong>{entry.label}</strong>
+              <p>{entry.text}</p>
+              {entry.list && (
+                <ul className="tafsir-bio-list">
+                  {entry.list.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+          {section.works && (
+            <ul className="tafsir-bio-works">
+              {section.works.map((work) => (
+                <li key={work.title}>
+                  <strong>{work.title}</strong>
+                  <span>{work.detail}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {section.list && (
+            <ul className="tafsir-bio-list">
+              {section.list.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 
 /** Loads one local surah file and shows the ayah text with its tafsir. */
 function TafsirSurahBody({ edition, surah, active = true }: { edition: string; surah: number; active?: boolean }) {
@@ -137,8 +213,8 @@ const tafsirTextCache = new Map<string, { surah: number; text: string; normalize
 
 registerBookCacheReset(() => tafsirTextCache.clear());
 
-function TafsirBookPanel({ edition, title, author, active = true }: TafsirBookDef & { active?: boolean }) {
-  const [openId, setOpenId] = useState<string | null>('1');
+function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio: TafsirBio; active?: boolean }) {
+  const [openId, setOpenId] = useState<string | null>('bio');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{ surah: number; snippet: string }[]>([]);
   const [searching, setSearching] = useState(false);
@@ -248,10 +324,6 @@ function TafsirBookPanel({ edition, title, author, active = true }: TafsirBookDe
 
   return (
     <>
-      <h2 id={`misc-tafsir-${edition}-title`} className="fiqh-title">
-        {title}
-      </h2>
-      <p className="tafsir-book-author">{author}</p>
       <div className="tafsir-book-download">
         <button
           type="button"
@@ -270,10 +342,12 @@ function TafsirBookPanel({ edition, title, author, active = true }: TafsirBookDe
           <p className="mafatih-search-hint app-instruction">{download.error}</p>
         )}
       </div>
+      <section className="tafsir-sticky-nav" aria-label="البحث والانتقال في التفسير">
       <label className="tafsir-book-jump">
-        <span className="tafsir-jump-label">انتقل إلى سورة:</span>
+        <span className="tafsir-jump-label">انتقل إلى:</span>
         <select value={openId ?? ''} onChange={(event) => jump(event.target.value)}>
-          <option value="" disabled>اختر سورة</option>
+          <option value="" disabled>اختر صفحة</option>
+          <option value="bio">{bio.label}</option>
           {quran.surahs.map((surah) => (
             <option key={surah.number} value={String(surah.number)}>
               {surah.number}-{surah.name}
@@ -327,8 +401,20 @@ function TafsirBookPanel({ edition, title, author, active = true }: TafsirBookDe
           </div>
         )}
       </div>
+      </section>
 
       <div className="fold-stack">
+        <Fold
+          key="bio"
+          sticky
+          title={bio.label}
+          open={openId === 'bio'}
+          onToggle={() => toggle('bio')}
+        >
+          <div id={`tafsir-surah-${edition}-bio`}>
+            {openId === 'bio' && <TafsirBioPage bio={bio} />}
+          </div>
+        </Fold>
         {quran.surahs.map((surah) => {
           const key = String(surah.number);
           return (
@@ -351,110 +437,7 @@ function TafsirBookPanel({ edition, title, author, active = true }: TafsirBookDe
   );
 }
 
-/** Searches every bundled tafsir book at once and lists matching surahs. */
-function MultiTafsirSearch({ onOpenAyah }: { onOpenAyah: (surah: number, ayah: number) => void }) {
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<{ edition: string; label: string; surah: number; snippet: string }[]>([]);
-  const [searching, setSearching] = useState(false);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
-    let cancelled = false;
-    const controller = new AbortController();
-    setSearching(true);
-    const nq = normalizeArabic(q).text;
-    (async () => {
-      try {
-        const all = await Promise.all(
-          TAFSIR_EDITIONS.map(async (ed) => {
-            const index = await fetchTafsirIndex(ed.id, controller.signal);
-            if (!index) return [];
-            const out: { edition: string; label: string; surah: number; snippet: string }[] = [];
-            for (const r of index) {
-              const norm = normalizeArabic(r.text);
-              const normalized = norm.text;
-              const idx = normalized.indexOf(nq);
-              if (idx >= 0) {
-                const startNorm = Math.max(0, idx - 40);
-                const endNorm = Math.min(normalized.length, idx + nq.length + 40);
-                const start = norm.map[startNorm] ?? 0;
-                const end = (norm.map[endNorm - 1] ?? r.text.length - 1) + 1;
-                out.push({ edition: ed.id, label: ed.label, surah: r.surah, snippet: r.text.slice(start, end) });
-              }
-            }
-            return out;
-          }),
-        );
-        if (cancelled) return;
-        setResults(all.flat());
-      } catch (err) {
-        console.warn(err);
-        // Ignore.
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [query]);
-
-  return (
-    <article className="card misc-card" aria-label="بحث في جميع التفاسير">
-      <h2 className="fiqh-title">بحث في جميع التفاسير</h2>
-      <input
-        type="search"
-        className="ayah-jump-input mafatih-search-input"
-        placeholder="ابحث عن كلمة في كل الكتب…"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        autoComplete="off"
-      />
-      {query.trim().length >= 2 && (
-        <div className="mafatih-search-results" aria-live="polite">
-          {searching ? (
-            <p className="mafatih-search-hint app-instruction">جارٍ البحث…</p>
-          ) : results.length === 0 ? (
-            <p className="mafatih-search-hint app-instruction">لا توجد نتائج.</p>
-          ) : (
-            <>
-              <p className="mafatih-search-hint app-instruction">{formatNumber(results.length)} نتيجة</p>
-              <ol className="mafatih-search-list">
-                {results.slice(0, 100).map((r, i) => (
-                  <li key={`${r.edition}-${r.surah}-${i}`}>
-                    <button
-                      type="button"
-                      className="mafatih-search-item"
-                      onClick={() => {
-                        onOpenAyah(r.surah, 1);
-                        setQuery('');
-                      }}
-                    >
-                      <span className="mafatih-search-item-head">
-                        <span className="mafatih-search-title">
-                          {r.label} — سورة {quran.surahs[r.surah - 1]?.name}
-                        </span>
-                        <span className="mafatih-toc-page">{r.snippet}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </div>
-      )}
-    </article>
-  );
-}
-
-/** The «تفاسير» page: the three tafsir books as tabs. */
+/** The «المكتبة» page: books and search as tabs. */
 export function TafsirSection({
   active,
   onOpenAyah,
@@ -470,12 +453,11 @@ export function TafsirSection({
   }, []);
 
   return (
-    <section className="section misc-section tafsir-section" id="tafsir" hidden={!active} aria-label="تفاسير">
-      <h1 className="sr-only">تفاسير</h1>
-      <MultiTafsirSearch onOpenAyah={onOpenAyah} />
+    <section className="section misc-section tafsir-section" id="tafsir" hidden={!active} aria-label="المكتبة">
+      <h1 className="sr-only">المكتبة</h1>
       <SectionTabs
         id="tafsir"
-        label="أقسام التفاسير"
+        label="أقسام المكتبة"
         tabs={TAFSIR_TABS}
         active={activeTab}
         onChange={switchTab}
@@ -492,12 +474,87 @@ export function TafsirSection({
             role="tabpanel"
             aria-labelledby={`tafsir-tab-${book}`}
           >
+            <header className="misc-head">
+              <h2 id={`misc-tafsir-${def.edition}-title`}>{def.title}</h2>
+            </header>
             <article className="card misc-card fiqh-card" aria-labelledby={`misc-tafsir-${def.edition}-title`}>
-              <TafsirBookPanel {...def} active={active} />
+              <TafsirBookPanel edition={def.edition} bio={def.bio} active={active} />
             </article>
           </section>
         );
       })}
+
+      {activeTab === 'tajweed' && (
+        <section
+          className="misc-block"
+          id="tafsir-panel-tajweed"
+          role="tabpanel"
+          aria-labelledby="tafsir-tab-tajweed"
+        >
+          <header className="misc-head">
+            <h2>أحكام التجويد</h2>
+          </header>
+          <TajweedPanel />
+        </section>
+      )}
+
+      {activeTab === 'fiqh' && (
+        <section
+          className="misc-block"
+          id="tafsir-panel-fiqh"
+          role="tabpanel"
+          aria-labelledby="tafsir-tab-fiqh"
+        >
+          <header className="misc-head">
+            <h2>الفقه</h2>
+          </header>
+          <article className="card misc-card fiqh-card">
+            <FiqhPanel />
+          </article>
+        </section>
+      )}
+
+      {activeTab === 'nahj' && (
+        <section
+          className="misc-block"
+          id="tafsir-panel-nahj"
+          role="tabpanel"
+          aria-labelledby="tafsir-tab-nahj"
+        >
+          <header className="misc-head">
+            <h2>نهج البلاغة</h2>
+          </header>
+          <MafatihBook active={active && activeTab === 'nahj'} source="nahj" />
+        </section>
+      )}
+
+      {activeTab === 'mafatih' && (
+        <section
+          className="misc-block"
+          id="tafsir-panel-mafatih"
+          role="tabpanel"
+          aria-labelledby="tafsir-tab-mafatih"
+        >
+          <header className="misc-head">
+            <h2>مفاتيح الجنان</h2>
+          </header>
+          <MafatihBook active={active && activeTab === 'mafatih'} />
+        </section>
+      )}
+
+      {activeTab === 'booksearch' && (
+        <section
+          className="misc-block"
+          id="tafsir-panel-booksearch"
+          role="tabpanel"
+          aria-labelledby="tafsir-tab-booksearch"
+        >
+          <header className="misc-head">
+            <h2>بحث في الكتب</h2>
+          </header>
+          <BookSearchPanel onOpenSource={switchTab} onOpenAyah={onOpenAyah} />
+        </section>
+      )}
     </section>
   );
 }
