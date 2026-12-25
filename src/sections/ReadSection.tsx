@@ -6,7 +6,7 @@ import { DIVINE_NAMES_LIST, QURAN_SYMBOLS, SPECIAL_READER_PAGES } from '../data/
 import khatmDua from '../data/khatm-dua.json';
 import { quran } from '../lib/corpus';
 import { buildSurahPages, firstAyahOnMushafPage, juzText, quarterText, surahAyahForGlobal } from '../lib/mushaf';
-import { FONT_SCALES, LINE_SPACING_SCALES } from '../lib/storage';
+import { FONT_SCALES, LINE_SPACING_SCALES, loadHifz, saveHifz, type HifzItem } from '../lib/storage';
 import { registerModal } from '../lib/modalRegistry';
 import type { AyahRef } from '../lib/storage';
 import type { AudioPlayerApi } from '../hooks/useAudioPlayer';
@@ -22,13 +22,15 @@ import { SurahStepper } from '../components/SurahStepper';
 import { useFitSelectText } from '../hooks/useFitSelectText';
 import {
   BookmarkIcon,
-  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
   ShareIcon,
 } from '../components/Icons';
 import { AyahInfoModal } from '../components/AyahInfoModal';
+import { BookmarksPage } from '../pages/BookmarksPage';
+import { HifzPage } from '../pages/HifzPage';
+import { ReadingStatsPage } from '../pages/ReadingStatsPage';
 import { Capacitor } from '@capacitor/core';
 
 interface ReadSectionProps {
@@ -56,6 +58,10 @@ interface ReadSectionProps {
   onReadAyah: (ayah: number) => void;
   /** Opens the Settings download card on this juz. */
   onGoToDownloadJuz: (juz: number) => void;
+  khatmGoal?: number;
+  khatmToday?: number;
+  khatmStreak?: number;
+  onKhatmIncrement?: () => void;
 }
 
 const SPECIAL_PAGES_BEFORE = SPECIAL_READER_PAGES.filter((page) => page.position === 'before').map(
@@ -269,6 +275,10 @@ export function ReadSection({
   onToggleBookmark,
   onReadAyah,
   onGoToDownloadJuz,
+  khatmGoal = 5,
+  khatmToday = 0,
+  khatmStreak = 0,
+  onKhatmIncrement,
 }: ReadSectionProps) {
   const reciterSelectRef = useFitSelectText<HTMLSelectElement>(recitation.reciterId);
   const riwayahSelectRef = useFitSelectText<HTMLSelectElement>(recitation.riwayahId);
@@ -283,6 +293,24 @@ export function ReadSection({
     ? SPECIAL_READER_PAGES.find((page) => page.id === specialPage) ?? null
     : null;
   const [showBookmarks, setShowBookmarks] = useState(false);
+  const [showHifz, setShowHifz] = useState(false);
+  const [showStatsPage, setShowStatsPage] = useState(false);
+  const [hifzItems, setHifzItems] = useState<HifzItem[]>(() => loadHifz());
+  useEffect(() => {
+    const handler = () => setHifzItems(loadHifz());
+    window.addEventListener('sakina:hifz-changed', handler);
+    return () => window.removeEventListener('sakina:hifz-changed', handler);
+  }, []);
+
+  const toggleHifz = (surahNum: number, ayahNum: number) => {
+    const items = loadHifz();
+    const exists = items.some((item) => item.surah === surahNum && item.ayah === ayahNum);
+    const next = exists
+      ? items.filter((item) => !(item.surah === surahNum && item.ayah === ayahNum))
+      : [...items, { surah: surahNum, ayah: ayahNum, step: 0, due: 0 }];
+    saveHifz(next);
+    setHifzItems(next);
+  };
   const [hideText, setHideText] = useState(false);
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(() => {
     try {
@@ -322,6 +350,11 @@ export function ReadSection({
   );
 
   const handleShare = async (ayah: RawAyah) => {
+    const asImage = !window.confirm('مشاركة الآية كنص؟\n\nOK = نص، Cancel = صورة');
+    if (asImage) {
+      await handleShareImage(ayah);
+      return;
+    }
     const result = await shareAyah(ayah, surah.name);
     if (result === 'copied') showNotice('تم نسخ الآية');
     else if (result === 'failed') showNotice('تعذّر نسخ الآية');
@@ -684,6 +717,66 @@ export function ReadSection({
 
 
 
+  if (showHifz) {
+    return (
+      <section
+        className="section read-section"
+        id="read"
+        hidden={!active}
+        aria-label="مراجعات الحفظ"
+      >
+        <HifzPage
+          hifz={hifzItems}
+          surahs={surahs}
+          onOpenAyah={(surah, ayah) => {
+            setShowHifz(false);
+            onOpenAyah(surah, ayah);
+          }}
+          onToggleHifz={toggleHifz}
+          onBack={() => setShowHifz(false)}
+        />
+      </section>
+    );
+  }
+
+  if (showBookmarks) {
+    return (
+      <section
+        className="section read-section"
+        id="read"
+        hidden={!active}
+        aria-label="المحفوظات"
+      >
+        <BookmarksPage
+          bookmarks={bookmarks}
+          surahs={surahs}
+          onOpenAyah={(surah, ayah) => {
+            setShowBookmarks(false);
+            onOpenAyah(surah, ayah);
+          }}
+          onToggleBookmark={onToggleBookmark}
+          onBack={() => setShowBookmarks(false)}
+        />
+      </section>
+    );
+  }
+
+  if (showStatsPage) {
+    return (
+      <section
+        className="section read-section"
+        id="read"
+        hidden={!active}
+        aria-label="إحصاءات القراءة"
+      >
+        <ReadingStatsPage
+          khatmStreak={khatmStreak}
+          onBack={() => setShowStatsPage(false)}
+        />
+      </section>
+    );
+  }
+
   return (
     <section
       className="section read-section"
@@ -764,6 +857,14 @@ export function ReadSection({
             <div className="meta-actions">
               <button
                 type="button"
+                className="mode-btn"
+                onClick={() => setShowStatsPage(true)}
+                title="إحصاءات القراءة"
+              >
+                إحصاءات
+              </button>
+              <button
+                type="button"
                 className={`mode-btn${wordMode ? ' is-active' : ''}`}
                 onClick={() => setWordMode((v) => !v)}
                 aria-pressed={wordMode}
@@ -779,6 +880,36 @@ export function ReadSection({
                 title="إخفاء نص الآية (للحفظ)"
               >
                 إخفاء
+              </button>
+              <button
+                type="button"
+                className={`mode-btn${showHifz ? ' is-active' : ''}`}
+                onClick={() => setShowHifz((open) => {
+                  const next = !open;
+                  if (next) setShowBookmarks(false);
+                  return next;
+                })}
+                aria-expanded={showHifz}
+                aria-controls="hifz-page"
+                title="مراجعات الحفظ"
+              >
+                المراجعات
+                {hifzItems.length > 0 && <span className="count-pill">{formatNumber(hifzItems.length)}</span>}
+              </button>
+              <button
+                type="button"
+                className={`mode-btn${showBookmarks ? ' is-active' : ''}`}
+                onClick={() => setShowBookmarks((open) => {
+                  const next = !open;
+                  if (next) setShowHifz(false);
+                  return next;
+                })}
+                aria-expanded={showBookmarks}
+                aria-controls="bookmarks-page"
+                title="الآيات المحفوظة"
+              >
+                المحفوظات
+                {bookmarks.length > 0 && <span className="count-pill">{formatNumber(bookmarks.length)}</span>}
               </button>
             </div>
           </div>
@@ -849,62 +980,17 @@ export function ReadSection({
               <button type="button" className="mode-btn jump-group-btn" onClick={jumpToPage}>
                 إلى صفحة
               </button>
+              <button type="button" className="mode-btn jump-group-btn" onClick={() => onKhatmIncrement?.()}>
+                + قراءة
+                <span className="count-pill">{formatNumber(khatmToday)} / {formatNumber(khatmGoal)}</span>
+              </button>
+              <span className="count-pill">ص:{formatNumber(khatmToday)}/{formatNumber(khatmGoal)}*سل:{formatNumber(khatmStreak)}</span>
             </div>
           </div>
           </header>
       )}
 
       </div>
-
-      {bookmarks.length > 0 && (
-        <div className="bookmarks card">
-          <button
-            type="button"
-            className="bookmarks-toggle"
-            onClick={() => setShowBookmarks((open) => !open)}
-            aria-expanded={showBookmarks}
-            aria-controls="bookmarks-list"
-          >
-            <BookmarkIcon size={18} filled />
-            <span>الآيات المحفوظة</span>
-            <span className="count-pill">{formatNumber(bookmarks.length)}</span>
-            <ChevronDownIcon size={18} className={`bookmarks-caret${showBookmarks ? ' is-open' : ''}`} />
-          </button>
-          {showBookmarks && (
-            <ul className="bookmark-list" id="bookmarks-list">
-              {bookmarks.map((ref) => {
-                const savedSurah = surahs[ref.surah - 1];
-                const savedAyah = savedSurah.ayahs[ref.ayah - 1];
-                return (
-                  <li key={`${ref.surah}:${ref.ayah}`} className="bookmark-row">
-                    <button
-                      type="button"
-                      className="bookmark-open"
-                      onClick={() => {
-                        setShowBookmarks(false);
-                        onOpenAyah(ref.surah, ref.ayah);
-                      }}
-                    >
-                      <span className="bookmark-ref">
-                        سورة {savedSurah.name} · الآية {formatNumber(ref.ayah)}
-                      </span>
-                      <span className="bookmark-snippet">{savedAyah.text}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="bookmark-remove"
-                      onClick={() => onToggleBookmark(ref.surah, ref.ayah)}
-                      aria-label={`إزالة الآية ${toArabicDigits(ref.ayah)} من سورة ${savedSurah.name} من الآيات المحفوظة`}
-                    >
-                      <CloseIcon size={16} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      )}
 
       <article className="mushaf-card">
         {specialDef ? (
@@ -923,7 +1009,7 @@ export function ReadSection({
               <p
                 key={ayah.n}
                 id={`ayah-${surah.number}-${ayah.n}`}
-                className={`ayah ayah-click${isTarget || isHighlighted ? ' is-target' : ''}${isPlaying ? ' is-playing' : ''}`}
+                className={`ayah ayah-click${isTarget ? ' is-target' : ''}${isHighlighted ? ' is-highlighted' : ''}${isPlaying ? ' is-playing' : ''}`}
                 data-ayah={ayah.n}
                 onClick={(event) => handleAyahClick(ayah.n, event)}
                 onDoubleClick={() => handleAyahDoubleClick(ayah.n)}
@@ -981,15 +1067,6 @@ export function ReadSection({
                   aria-label={`مشاركة الآية ${toArabicDigits(ayah.n)} من سورة ${surah.name}`}
                 >
                   <ShareIcon size={16} />
-                </button>
-                <button
-                  type="button"
-                  className="ayah-share"
-                  onClick={() => void handleShareImage(ayah)}
-                  aria-label={`مشاركة الآية ${toArabicDigits(ayah.n)} كصورة`}
-                  title="مشاركة كصورة"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                 </button>
                 <button
                   type="button"
@@ -1069,6 +1146,62 @@ export function ReadSection({
 
       {infoAyah && (
         <AyahInfoModal surah={infoAyah.surah} ayah={infoAyah.ayah} onClose={() => setInfoAyah(null)} />
+      )}
+
+      {showBookmarks && (
+        <div className="read-confirm-overlay" onClick={() => setShowBookmarks(false)}>
+          <div
+            id="bookmarks-page"
+            className="read-confirm-card"
+            onClick={(event) => event.stopPropagation()}
+            style={{ maxWidth: 560, textAlign: 'right' }}
+          >
+            <h3 className="ayah-info-title">
+              <BookmarkIcon size={18} filled /> الآيات المحفوظة{' '}
+              <span className="count-pill">{formatNumber(bookmarks.length)}</span>
+            </h3>
+            {bookmarks.length === 0 ? (
+              <p className="app-instruction">لا توجد آيات محفوظة بعد.</p>
+            ) : (
+              <ul className="bookmark-list" id="bookmarks-list">
+                {bookmarks.map((ref) => {
+                  const savedSurah = surahs[ref.surah - 1];
+                  const savedAyah = savedSurah.ayahs[ref.ayah - 1];
+                  return (
+                    <li key={`${ref.surah}:${ref.ayah}`} className="bookmark-row">
+                      <button
+                        type="button"
+                        className="bookmark-open"
+                        onClick={() => {
+                          setShowBookmarks(false);
+                          onOpenAyah(ref.surah, ref.ayah);
+                        }}
+                      >
+                        <span className="bookmark-ref">
+                          سورة {savedSurah.name} · الآية {formatNumber(ref.ayah)}
+                        </span>
+                        <span className="bookmark-snippet">{savedAyah.text}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="bookmark-remove"
+                        onClick={() => onToggleBookmark(ref.surah, ref.ayah)}
+                        aria-label={`إزالة الآية ${toArabicDigits(ref.ayah)} من سورة ${savedSurah.name} من الآيات المحفوظة`}
+                      >
+                        <CloseIcon size={16} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="read-confirm-actions read-confirm-actions-left">
+              <button type="button" className="mode-btn" onClick={() => setShowBookmarks(false)}>
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {notice && (

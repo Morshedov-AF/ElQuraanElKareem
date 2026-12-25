@@ -583,6 +583,22 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
             onToggleBookmark={toggleBookmark}
             onReadAyah={saveReadPosition}
             onGoToDownloadJuz={goToDownloadJuz}
+            khatmGoal={khatmGoal}
+            khatmToday={khatmToday}
+            khatmStreak={khatmStreak}
+            onKhatmIncrement={() => {
+              const today = new Date().toISOString().slice(0, 10);
+              const last = localStorage.getItem('sakina:khatm:lastDate');
+              let streak = khatmStreak;
+              if (last !== today) {
+                const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+                if (last === yesterday && khatmToday >= khatmGoal) streak += 1;
+                else if (last !== yesterday) streak = khatmToday >= khatmGoal ? 1 : 0;
+                setKhatmToday(0);
+              }
+              setKhatmToday((v) => v + 1);
+              setKhatmStreak(streak);
+            }}
           />
         </section>
 
@@ -602,6 +618,7 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
             onOpenAyah={openAyah}
             onSelectWord={selectWordFromSearch}
             onOpenSettings={() => switchTab('settings')}
+            onSearchOptionsChange={changeSearchOptions}
           />
           <StatsSection
             active={activeTab === 'stats'}
@@ -684,20 +701,6 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
           notifTime={notifTime}
           onNotifEnabledChange={setNotifEnabled}
           onNotifTimeChange={setNotifTime}
-          onKhatmIncrement={() => {
-            const today = new Date().toISOString().slice(0, 10);
-            const last = localStorage.getItem('sakina:khatm:lastDate');
-            let streak = khatmStreak;
-            if (last !== today) {
-              // new day: check if yesterday met goal
-              const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-              if (last === yesterday && khatmToday >= khatmGoal) streak += 1;
-              else if (last !== yesterday) streak = khatmToday >= khatmGoal ? 1 : 0;
-              setKhatmToday(0);
-            }
-            setKhatmToday((v) => v + 1);
-            setKhatmStreak(streak);
-          }}
         />
         </Suspense>
       </main>
