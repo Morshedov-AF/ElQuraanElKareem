@@ -16,7 +16,7 @@ import {
   tokenWordForms,
   wordTypeMask,
 } from './arabic';
-import type { SearchOptions } from './arabic';
+import type { SearchMatchMode, SearchOptions } from './arabic';
 
 export const quran = rawData as unknown as QuranData;
 
@@ -30,6 +30,8 @@ export interface CorpusAyah {
   tokens: string[];
   /** Word-type bit mask for each token, parallel to tokens. */
   tokenTypeMasks: number[];
+  /** Juz number (1-30) for this ayah. */
+  juzNumber: number;
 }
 
 export interface WordAyahOccurrence {
@@ -78,6 +80,25 @@ interface WordAccumulator {
 
 function buildCorpus(): Corpus {
   const surahs = quran.surahs;
+  const JUZ_STARTS: Array<[number, number]> = [
+    [1, 1], [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 82], [6, 111],
+    [7, 88], [8, 41], [9, 93], [11, 6], [12, 53], [15, 1], [17, 1], [18, 75],
+    [21, 1], [23, 1], [25, 21], [27, 56], [29, 46], [33, 31], [36, 28], [39, 32],
+    [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1],
+  ];
+  const juzStartIds = JUZ_STARTS.map(([s, a]) => {
+    const surah = surahs[s - 1];
+    const ayah = surah ? surah.ayahs.find((x) => x.n === a) : undefined;
+    return ayah ? ayah.id : 0;
+  });
+  const juzForGlobalId = (id: number): number => {
+    let juz = 1;
+    for (let i = 0; i < juzStartIds.length; i += 1) {
+      if (id >= juzStartIds[i]) juz = i + 1;
+      else break;
+    }
+    return juz;
+  };
   const ayahs: CorpusAyah[] = [];
   const wordIndex = new Map<string, WordInfo>();
   const accumulators = new Map<string, WordAccumulator>();
@@ -99,6 +120,7 @@ function buildCorpus(): Corpus {
         simple: ayah.simple,
         tokens: tokenizeArabic(ayah.simple),
         tokenTypeMasks: rawWords.map((part) => rawWordTypeMask(part)),
+        juzNumber: juzForGlobalId(ayah.id),
       };
       ayahs.push(entry);
 
@@ -170,6 +192,7 @@ export function searchWordInfo(rawTerm: string, options: SearchOptions = DEFAULT
   const term = terms[0];
   const selectedMask = wordTypeMask(options.wordTypes ?? []);
   const excludedMask = exclusionTypeMask(options.exclude ?? []);
+  // Precedence: exclusion wins over inclusion (both must pass).
   const typeAllows = (mask: number) =>
     (selectedMask === 0 || (mask & selectedMask) !== 0) &&
     (excludedMask === 0 || (mask & excludedMask) === 0);
@@ -223,7 +246,51 @@ export interface TermCountSummary {
  * matcher as search and word statistics. It reads the word index, so it is
  * fast enough to compare several rule settings in one screen.
  */
-export function countTermsInCorpus(rawTerms: string[]): TermCountSummary[] {
+export function countTermsInCorpus(
+  rawTerms: string[],
+  options?:
+    | SearchOptions
+    | number
+    | {
+        selectedMask?: number;
+        excludedMask?: number;
+        includeOpeningBasmala?: boolean;
+        matchMode?: 'exact' | 'contains' | 'root' | 'lemma';
+      },
+  excludedMaskArg?: number,
+): TermCountSummary[] {
+  let selectedMask = 0;
+  let excludedMask = 0;
+  let includeOpeningBasmala = false;
+  let matchMode: 'exact' | 'contains' = 'exact';
+  if (typeof options === 'number') {
+    selectedMask = options;
+    excludedMask = excludedMaskArg ?? 0;
+  } else if (options) {
+    if ('wordTypes' in options || 'matchMode' in options) {
+      const searchOptions = options as SearchOptions;
+      selectedMask = wordTypeMask(searchOptions.wordTypes ?? []);
+      excludedMask = exclusionTypeMask(searchOptions.exclude ?? []);
+      includeOpeningBasmala = searchOptions.includeOpeningBasmala === true;
+      matchMode = searchOptions.matchMode === 'contains' ? 'contains' : 'exact';
+    } else {
+      const bitmaskOptions = options as {
+        selectedMask?: number;
+        excludedMask?: number;
+        includeOpeningBasmala?: boolean;
+        matchMode?: 'exact' | 'contains' | 'root' | 'lemma';
+      };
+      selectedMask = bitmaskOptions.selectedMask ?? 0;
+      excludedMask = bitmaskOptions.excludedMask ?? 0;
+      includeOpeningBasmala = bitmaskOptions.includeOpeningBasmala === true;
+      matchMode = bitmaskOptions.matchMode === 'contains' ? 'contains' : 'exact';
+    }
+  }
+  // Precedence: exclusion wins over inclusion (both must pass).
+  const typeAllows = (mask: number) =>
+    (selectedMask === 0 || (mask & selectedMask) !== 0) &&
+    (excludedMask === 0 || (mask & excludedMask) === 0);
+
   const accumulators = rawTerms.map((raw) => {
     const terms = queryTerms(raw);
     return {
@@ -233,16 +300,23 @@ export function countTermsInCorpus(rawTerms: string[]): TermCountSummary[] {
       surahs: new Set<number>(),
     };
   });
-  for (const info of corpus.wordIndex.values()) {
-    for (const acc of accumulators) {
-      if (!tokenMatchesTerm(info.word, acc.term)) continue;
-      acc.occurrences += info.count;
-      for (const occurrence of info.ayahs) {
-        acc.ayahKeys.add(`${occurrence.ayah.surahNumber}:${occurrence.ayah.ayahNumber}`);
-        acc.surahs.add(occurrence.ayah.surahNumber);
+
+  for (const ayah of corpus.ayahs) {
+    const basmalaAyah = ayah.surahNumber === 1 && ayah.ayahNumber === 1;
+    if (!includeOpeningBasmala && basmalaAyah) continue;
+    for (let index = 0; index < ayah.tokens.length; index += 1) {
+      const token = ayah.tokens[index];
+      const mask = ayah.tokenTypeMasks[index] ?? 0;
+      if (!typeAllows(mask)) continue;
+      for (const acc of accumulators) {
+        if (!tokenMatchesSearchTerm(token, acc.term, matchMode)) continue;
+        acc.occurrences += 1;
+        acc.ayahKeys.add(`${ayah.surahNumber}:${ayah.ayahNumber}`);
+        acc.surahs.add(ayah.surahNumber);
       }
     }
   }
+
   return accumulators.map((acc) => ({
     word: acc.term,
     occurrences: acc.occurrences,
@@ -266,6 +340,7 @@ export interface FrequentWord {
 export function buildFrequentWords(options: SearchOptions = DEFAULT_SEARCH_OPTIONS): FrequentWord[] {
   const selectedMask = wordTypeMask(options.wordTypes ?? []);
   const excludedMask = exclusionTypeMask(options.exclude ?? []);
+  // Precedence: exclusion wins over inclusion (both must pass).
   const typeAllows = (mask: number) =>
     (selectedMask === 0 || (mask & selectedMask) !== 0) &&
     (excludedMask === 0 || (mask & excludedMask) === 0);
@@ -367,6 +442,7 @@ export function countCorpusTotals(options: SearchOptions = DEFAULT_SEARCH_OPTION
   if (selectedMask === 0 && excludedMask === 0) {
     return { totalWords: corpus.totalWords, uniqueWords: corpus.uniqueWords };
   }
+  // Precedence: exclusion wins over inclusion (both must pass).
   const typeAllows = (mask: number) =>
     (selectedMask === 0 || (mask & selectedMask) !== 0) &&
     (excludedMask === 0 || (mask & excludedMask) === 0);
@@ -395,6 +471,8 @@ export interface SearchResponse {
   surahCount: number;
   /** True when at least one query term occurs in the basmalah. */
   touchesBasmalah: boolean;
+  /** Optional notice when a matching mode falls back (e.g. root data absent). */
+  modeNotice: string | null;
   results: SearchResult[];
 }
 
@@ -416,8 +494,19 @@ export function searchCorpus(
   const normalizedQuery = terms.join(' ');
   const selectedMask = wordTypeMask(options.wordTypes ?? []);
   const excludedMask = exclusionTypeMask(options.exclude ?? []);
-  const matchMode = options.matchMode === 'contains' ? 'contains' : 'exact';
+  const matchMode: SearchMatchMode =
+    options.matchMode === 'contains' || options.matchMode === 'root' || options.matchMode === 'lemma'
+      ? options.matchMode
+      : 'exact';
+  const effectiveMode: 'exact' | 'contains' =
+    matchMode === 'contains' ? 'contains' : 'exact';
   const categoryOnly = terms.length === 0 && selectedMask !== 0;
+
+  const modeNotice =
+    matchMode === 'root' || matchMode === 'lemma'
+      ? 'بيانات الجذور واللّمّات غير متوفرة في هذه النسخة؛ تم استخدام المطابقة الصرفية.'
+      : null;
+
   if (terms.length === 0 && !categoryOnly) {
     return {
       normalizedQuery,
@@ -428,42 +517,94 @@ export function searchCorpus(
       surahCount: 0,
       touchesBasmalah: false,
       results: [],
+      modeNotice,
     };
   }
 
+  // Precedence: exclusion wins over inclusion (both must pass).
   const typeAllows = (mask: number) =>
     (selectedMask === 0 || (mask & selectedMask) !== 0) &&
     (excludedMask === 0 || (mask & excludedMask) === 0);
-  const tokenHits = (token: string, mask: number, term: string) =>
-    typeAllows(mask) && tokenMatchesSearchTerm(token, term, matchMode);
+
+  const tokenHit = (token: string, mask: number, term: string) =>
+    typeAllows(mask) && tokenMatchesSearchTerm(token, term, effectiveMode);
+
+  const inScope = (ayah: CorpusAyah): boolean => {
+    const surah = quran.surahs[ayah.surahNumber - 1];
+    if (options.revelation === 'meccan' && surah?.revelation !== 'مكية') return false;
+    if (options.revelation === 'medinan' && surah?.revelation !== 'مدنية') return false;
+    if (options.surahStart !== null && ayah.surahNumber < options.surahStart) return false;
+    if (options.surahEnd !== null && ayah.surahNumber > options.surahEnd) return false;
+    if (options.juzStart !== null && ayah.juzNumber < options.juzStart) return false;
+    if (options.juzEnd !== null && ayah.juzNumber > options.juzEnd) return false;
+    return true;
+  };
+
   const touchesBasmalah =
     !categoryOnly &&
     terms.some((term) =>
-      BISMILLAH_TOKENS.some((word) => tokenMatchesSearchTerm(word, term, matchMode)),
+      BISMILLAH_TOKENS.some((word) => tokenMatchesSearchTerm(word, term, effectiveMode)),
     );
+
+  // Proximity check for multi-word ordered phrases.
+  const positionsOf = (ayah: CorpusAyah, term: string): number[] => {
+    const out: number[] = [];
+    ayah.tokens.forEach((token, index) => {
+      const mask = ayah.tokenTypeMasks[index] ?? 0;
+      if (tokenHit(token, mask, term)) out.push(index);
+    });
+    return out;
+  };
+
+  const orderedPhraseMatches = (ayah: CorpusAyah): boolean => {
+    if (terms.length <= 1) return true;
+    const termPositions = terms.map((term) => positionsOf(ayah, term));
+    if (termPositions.some((positions) => positions.length === 0)) return false;
+    const maxGap = options.maxWordGap; // null = unlimited
+    // Backtracking search for an increasing sequence of positions.
+    const search = (termIndex: number, prevPos: number): boolean => {
+      if (termIndex === terms.length) return true;
+      for (const pos of termPositions[termIndex]) {
+        if (termIndex > 0) {
+          if (pos <= prevPos) continue;
+          if (maxGap !== null && pos - prevPos - 1 > maxGap) continue;
+        }
+        if (search(termIndex + 1, pos)) return true;
+      }
+      return false;
+    };
+    return search(0, -1);
+  };
+
   const results: SearchResult[] = [];
   const surahs = new Set<number>();
   let occurrences = 0;
   for (const ayah of corpus.ayahs) {
+    if (!inScope(ayah)) continue;
     const masks = ayah.tokenTypeMasks;
     if (categoryOnly) {
       if (!masks.some((mask) => typeAllows(mask))) continue;
       results.push({ ayah });
       surahs.add(ayah.surahNumber);
+      const basmalaAyah = ayah.surahNumber === 1 && ayah.ayahNumber === 1;
       for (const mask of masks) {
+        if (!options.includeOpeningBasmala && basmalaAyah) continue;
         if (typeAllows(mask)) occurrences += 1;
       }
       continue;
     }
-    const matchesAyah = terms.every((term) =>
-      ayah.tokens.some((token, index) => tokenHits(token, masks[index], term)),
+    const allPresent = terms.every((term) =>
+      ayah.tokens.some((token, index) => tokenHit(token, masks[index], term)),
     );
-    if (!matchesAyah) continue;
+    if (!allPresent) continue;
+    if (options.orderedPhrase && terms.length > 1 && !orderedPhraseMatches(ayah)) continue;
 
     results.push({ ayah });
     surahs.add(ayah.surahNumber);
+    const basmalaAyah = ayah.surahNumber === 1 && ayah.ayahNumber === 1;
     for (let index = 0; index < ayah.tokens.length; index += 1) {
-      if (terms.some((term) => tokenHits(ayah.tokens[index], masks[index], term))) occurrences += 1;
+      if (!options.includeOpeningBasmala && basmalaAyah) continue;
+      if (terms.some((term) => tokenHit(ayah.tokens[index], masks[index], term))) occurrences += 1;
     }
   }
 
@@ -481,5 +622,6 @@ export function searchCorpus(
     surahCount: surahs.size,
     touchesBasmalah,
     results,
+    modeNotice,
   };
 }

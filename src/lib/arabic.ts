@@ -641,7 +641,7 @@ export function tokenMatchesTerm(token: string, term: string): boolean {
 
 // --- Search match mode, word types and search options ---
 
-export type SearchMatchMode = 'exact' | 'contains';
+export type SearchMatchMode = 'exact' | 'contains' | 'root' | 'lemma';
 
 export type WordTypeId =
   | 'plural_m'
@@ -874,16 +874,80 @@ export function exclusionTypeMask(exclusions: readonly SearchExclusionId[]): num
 }
 
 export interface SearchOptions {
-  /** «exact»: word forms per morphology rules. «contains»: any part of a word. */
+  /** «exact»: word forms per morphology rules. «contains»: any part of a word. «root»/«lemma»: root/lemma matching with fallback. */
   matchMode: SearchMatchMode;
   /** Word types to search in. Empty means all words. */
   wordTypes: WordTypeId[];
   /** Rule groups whose words are left out of search results and counts. */
   exclude: SearchExclusionId[];
+  /** Revelation period scope. Default 'all'. */
+  revelation: 'all' | 'meccan' | 'medinan';
+  /** Optional surah range start (1-114). */
+  surahStart: number | null;
+  /** Optional surah range end (1-114). */
+  surahEnd: number | null;
+  /** Optional juz range start (1-30). */
+  juzStart: number | null;
+  /** Optional juz range end (1-30). */
+  juzEnd: number | null;
+  /** Require multi-word terms to appear in order. */
+  orderedPhrase: boolean;
+  /** Max token gap between consecutive terms (0-9), or null for unlimited. */
+  maxWordGap: number | null;
+  /** Include the opening basmala in counts. Default false. */
+  includeOpeningBasmala: boolean;
 }
 
-export const DEFAULT_SEARCH_OPTIONS: SearchOptions = { matchMode: 'exact', wordTypes: [], exclude: [] };
+export const DEFAULT_SEARCH_OPTIONS: SearchOptions = {
+  matchMode: 'exact',
+  wordTypes: [],
+  exclude: [],
+  revelation: 'all',
+  surahStart: null,
+  surahEnd: null,
+  juzStart: null,
+  juzEnd: null,
+  orderedPhrase: false,
+  maxWordGap: null,
+  includeOpeningBasmala: false,
+};
 
+/** A pair of filters that cancel each other out (inclusion + matching exclusion). */
+export interface SearchFilterConflict {
+  inclusion: WordTypeId;
+  exclusion: SearchExclusionId;
+}
+
+/** Pairs where an inclusion filter and an exclusion filter cover the same words. */
+const INCLUSION_EXCLUSION_CONFLICT_PAIRS: ReadonlyArray<readonly [WordTypeId, SearchExclusionId]> = [
+  ['plural_m', 'plural_letters'],
+  ['plural_f', 'plural_letters'],
+  ['dual', 'dual_letters'],
+  ['feminine', 'feminine_letters'],
+  ['detached_pronoun', 'detached_pronoun'],
+  ['attached_pronoun', 'attached_pronoun'],
+];
+
+/** Returns the active conflicts between inclusion (word types) and exclusion filters. */
+export function conflictingSearchFilters(options: SearchOptions): SearchFilterConflict[] {
+  const inclusions = new Set(options.wordTypes);
+  const exclusions = new Set(options.exclude);
+  const result: SearchFilterConflict[] = [];
+  for (const [inclusion, exclusion] of INCLUSION_EXCLUSION_CONFLICT_PAIRS) {
+    if (inclusions.has(inclusion) && exclusions.has(exclusion)) {
+      result.push({ inclusion, exclusion });
+    }
+  }
+  return result;
+}
+
+/** Removes the exclusions that conflict with the currently selected inclusions. */
+export function resolveSearchFilterConflicts(options: SearchOptions): SearchOptions {
+  const conflicts = conflictingSearchFilters(options);
+  if (conflicts.length === 0) return options;
+  const conflictingExclusions = new Set(conflicts.map((conflict) => conflict.exclusion));
+  return { ...options, exclude: options.exclude.filter((id) => !conflictingExclusions.has(id)) };
+}
 /** Converts a word-type list to a compact bit mask for fast search. */
 export function wordTypeMask(wordTypes: readonly WordTypeId[]): number {
   let mask = 0;
@@ -1382,5 +1446,6 @@ export function tokenMatchesSearchTerm(
   mode: SearchMatchMode,
 ): boolean {
   if (mode === 'contains') return token.includes(term);
+  // root and lemma fall back to morphological matching (no dedicated root/lemma data).
   return tokenMatchesTerm(token, term);
 }

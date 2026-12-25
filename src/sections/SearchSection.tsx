@@ -5,6 +5,7 @@ import type { SearchResult } from '../lib/corpus';
 import {
   WORD_TYPE_LABELS,
   SEARCH_EXCLUSION_LABELS,
+  DEFAULT_SEARCH_OPTIONS,
   ayahCountText,
   formatNumber,
   occurrenceCountText,
@@ -24,6 +25,7 @@ interface SearchSectionProps {
   onOpenAyah: (surah: number, ayah: number, term?: string) => void;
   onSelectWord: (word: string) => void;
   onOpenSettings: () => void;
+  onSearchOptionsChange?: (next: SearchOptions) => void;
 }
 
 interface SurahGroup {
@@ -111,6 +113,7 @@ export function SearchSection({
   onOpenAyah,
   onSelectWord,
   onOpenSettings,
+  onSearchOptionsChange,
 }: SearchSectionProps) {
   const [query, setQuery] = useState('');
   const [openRule, setOpenRule] = useState<string | null>('current');
@@ -119,6 +122,8 @@ export function SearchSection({
   }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const deferredQuery = useDeferredValue(query);
+  // searchOptions is in deps so filter toggles recompute results immediately;
+  // deferredQuery only defers the typed text, never the filter state.
   const response = useMemo(
     () => searchCorpus(deferredQuery, searchOptions),
     [deferredQuery, morphVersion, searchOptions],
@@ -203,7 +208,7 @@ export function SearchSection({
             {example}
           </button>
         ))}
-        {statTerm && (
+        {statTerm && response.exactWord && (
           <button
             type="button"
             className="search-stat-btn"
@@ -215,10 +220,30 @@ export function SearchSection({
             <span>بطاقة الكلمة</span>
           </button>
         )}
+        {response.terms.length === 1 &&
+          !response.exactWord &&
+          hasUsableQuery &&
+          (hasTypes || hasExclusions || isContains || searchOptions.matchMode !== 'exact') && (
+            <div className="search-word-card-note" role="status">
+              <span>بطاقة الكلمة مخفية أثناء تفعيل المرشحات أو وضع الاحتواء.</span>
+              {onSearchOptionsChange && (
+                <button
+                  type="button"
+                  className="soft-btn"
+                  onClick={() => onSearchOptionsChange({ ...DEFAULT_SEARCH_OPTIONS })}
+                >
+                  إعادة تعيين
+                </button>
+              )}
+            </div>
+          )}
       </div>
       </div>
 
       <div className="search-results" aria-busy={isStale}>
+        {response.modeNotice && (
+          <p className="morph-note search-options-note">{response.modeNotice}</p>
+        )}
         {!hasInput && !hasTypes && (
           <StateCard title="ابحث عن أي كلمة في القرآن الكريم">
             <p>
@@ -277,7 +302,7 @@ export function SearchSection({
                   <strong className="summary-count">{surahCountText(response.surahCount)}</strong>
                   {hasTypes ? ` ضمن الأنواع: ${typeNames}` : ''}
                   {isContains ? ' (مطابقة الاحتواء)' : ''}
-                  {response.touchesBasmalah ? ' دون إحصاء البسملة' : ''}
+                  {response.touchesBasmalah ? ' (بما في ذلك البسملة)' : ''}
                 </>
               ) : (
                 <>
