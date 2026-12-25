@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import type { Recitation } from '../lib/reciters';
-import { HAFS_NAME, recitationLabel } from '../lib/reciters';
+import { AVAILABLE_RECITERS, HAFS_NAME, getReciter, getRiwayat, recitationLabel } from '../lib/reciters';
 import { ayahCountText, formatNumber } from '../lib/arabic';
 import {
   DOWNLOAD_UNIT_LABELS,
@@ -41,6 +42,10 @@ interface AudioDownloadsProps {
   reciter: Recitation;
   unit: DownloadSettingUnit;
   location: DownloadLocation;
+  reciterSelectRef?: RefObject<HTMLSelectElement | null>;
+  riwayahSelectRef?: RefObject<HTMLSelectElement | null>;
+  onReciterChange?: (id: string) => void;
+  onRiwayahChange?: (id: string) => void;
   /** Changes when another part of the app adds a download. */
   version: number;
   /** Asks the picker to show a juz, for example from the Listen page. */
@@ -60,6 +65,10 @@ export function AudioDownloads({
   onUnitChange,
   onLocationChange,
   onDownloadsChange,
+  reciterSelectRef,
+  riwayahSelectRef,
+  onReciterChange,
+  onRiwayahChange,
 }: AudioDownloadsProps) {
   const [pick, setPick] = useState<DownloadPick>({ surah: 1, ayah: 1, juz: 1, hizb: 1, quarter: 1 });
   const sectionRef = useRef<HTMLElement>(null);
@@ -222,6 +231,8 @@ export function AudioDownloads({
   const totalBytes = items.reduce((sum, item) => sum + item.bytes, 0);
   const percent = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
   const unitNumber = pick[unit];
+  const reciterObj = getReciter(reciter.reciterId);
+  const riwayat = getRiwayat(reciterObj);
 
   return (
     <section
@@ -237,6 +248,53 @@ export function AudioDownloads({
           </p>
         </div>
       </header>
+
+      {onReciterChange && onRiwayahChange && (
+        <div className="reciter-fields">
+          <div className="reciter-field">
+            <label htmlFor="audio-reciter-select" className="field-label">
+              القارئ
+            </label>
+            <div className="select-wrap">
+              <select
+                ref={reciterSelectRef}
+                id="audio-reciter-select"
+                className="surah-select"
+                value={reciter.reciterId}
+                onChange={(event) => onReciterChange(event.target.value)}
+              >
+                {AVAILABLE_RECITERS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDownIcon size={18} className="select-chevron" />
+            </div>
+          </div>
+          <div className="reciter-field">
+            <label htmlFor="audio-riwayah-select" className="field-label">
+              الرواية
+            </label>
+            <div className="select-wrap">
+              <select
+                ref={riwayahSelectRef}
+                id="audio-riwayah-select"
+                className="surah-select"
+                value={reciter.riwayahId}
+                onChange={(event) => onRiwayahChange(event.target.value)}
+              >
+                {riwayat.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDownIcon size={18} className="select-chevron" />
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="download-units" role="group" aria-label="طريقة التنزيل">
         {UNITS.map((item) => (

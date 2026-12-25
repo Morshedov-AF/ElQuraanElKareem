@@ -13,14 +13,14 @@ import {
   withDisabledExtraRules,
 } from '../lib/arabic';
 import type { SearchExclusionId, SearchMatchMode, SearchOptions, WordTypeId } from '../lib/arabic';
-import { AVAILABLE_RECITERS, getReciter, getRiwayat } from '../lib/reciters';
+import { getReciter } from '../lib/reciters';
 import type { Recitation } from '../lib/reciters';
 import { QURAN_FONTS } from '../lib/quranFonts';
 import type { QuranFont } from '../lib/quranFonts';
 import type { DownloadLocation, DownloadSettingUnit } from '../lib/downloads';
 import { AudioDownloads } from '../components/AudioDownloads';
 import { useFitSelectText } from '../hooks/useFitSelectText';
-import { ChevronDownIcon, MoonIcon, SunIcon } from '../components/Icons';
+import { MoonIcon, SunIcon } from '../components/Icons';
 import { useLang } from '../lib/i18n';
 import { isCloudConfigured } from '../lib/supabase';
 import { cloudSignIn, cloudSignUp, cloudSignOut, cloudUser, cloudPush, cloudPull, cloudResendConfirmation, CloudSyncConflictError, type CloudUser } from '../lib/cloudSync';
@@ -217,7 +217,6 @@ export function SettingsSection({
   }, [active, disabledExtraRules]);
 
   const reciter = getReciter(recitation.reciterId);
-  const riwayat = getRiwayat(reciter);
   const reciterSelectRef = useFitSelectText<HTMLSelectElement>(reciter.id);
   const riwayahSelectRef = useFitSelectText<HTMLSelectElement>(recitation.riwayahId);
   const changeFontLevel = (delta: number) => {
@@ -873,59 +872,6 @@ export function SettingsSection({
             {booksStatus && <p className="mafatih-search-hint app-instruction">{booksStatus}</p>}
           </section>
 
-          <section className="settings-card card" aria-labelledby="settings-reciter-title">
-            <header className="settings-head">
-              <div>
-                <h2 id="settings-reciter-title">القارئ والرواية</h2>
-                <p className="app-instruction">اختر من يتلو القرآن، ثم اختر الرواية التي يتلو بها.</p>
-              </div>
-            </header>
-            <div className="reciter-fields">
-              <div className="reciter-field">
-                <label htmlFor="settings-reciter-select" className="field-label">
-                  القارئ
-                </label>
-                <div className="select-wrap">
-                  <select
-                    ref={reciterSelectRef}
-                    id="settings-reciter-select"
-                    className="surah-select"
-                    value={reciter.id}
-                    onChange={(event) => onReciterChange(event.target.value)}
-                  >
-                    {AVAILABLE_RECITERS.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDownIcon size={18} className="select-chevron" />
-                </div>
-              </div>
-              <div className="reciter-field">
-                <label htmlFor="settings-riwayah-select" className="field-label">
-                  الرواية
-                </label>
-                <div className="select-wrap">
-                  <select
-                    ref={riwayahSelectRef}
-                    id="settings-riwayah-select"
-                    className="surah-select"
-                    value={recitation.riwayahId}
-                    onChange={(event) => onRiwayahChange(event.target.value)}
-                  >
-                    {riwayat.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDownIcon size={18} className="select-chevron" />
-                </div>
-              </div>
-            </div>
-          </section>
-
           <AudioDownloads
             reciter={recitation}
             unit={downloadUnit}
@@ -935,6 +881,10 @@ export function SettingsSection({
             onUnitChange={onDownloadUnitChange}
             onLocationChange={onDownloadLocationChange}
             onDownloadsChange={onDownloadsChange}
+            reciterSelectRef={reciterSelectRef}
+            riwayahSelectRef={riwayahSelectRef}
+            onReciterChange={onReciterChange}
+            onRiwayahChange={onRiwayahChange}
           />
         </div>
       )}
