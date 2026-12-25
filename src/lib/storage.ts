@@ -361,13 +361,12 @@ export function saveDisabledExtraRules(ids: string[]) {
   writeJson(MORPH_EXTRA_OFF_KEY, ids);
 }
 
-/** Search match mode, word-type filters and exclusions. Defaults to the full-word matcher. */
-export function loadSearchOptions(): SearchOptions {
-  const parsed = readJson(SEARCH_OPTIONS_KEY);
+/** Normalizes an unknown value into a valid SearchOptions. */
+export function normalizeSearchOptions(parsed: unknown): SearchOptions {
   if (!parsed || typeof parsed !== 'object') {
-    return { matchMode: DEFAULT_SEARCH_OPTIONS.matchMode, wordTypes: [], exclude: [] };
+    return { ...DEFAULT_SEARCH_OPTIONS };
   }
-  const { matchMode, wordTypes, exclude } = parsed as Partial<SearchOptions>;
+  const { wordTypes, exclude } = parsed as Partial<SearchOptions>;
   const valid = new Set<string>(WORD_TYPE_IDS);
   const types = Array.isArray(wordTypes)
     ? Array.from(new Set(wordTypes.filter((item) => typeof item === 'string' && valid.has(item))))
@@ -376,11 +375,51 @@ export function loadSearchOptions(): SearchOptions {
   const exclusions = Array.isArray(exclude)
     ? Array.from(new Set(exclude.filter((item) => typeof item === 'string' && validExclude.has(item))))
     : [];
+  const clamp = (n: unknown, min: number, max: number) =>
+    typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : null;
+  let surahStart = clamp((parsed as any).surahStart, 1, 114);
+  let surahEnd = clamp((parsed as any).surahEnd, 1, 114);
+  if (surahStart !== null && surahEnd !== null && surahStart > surahEnd) {
+    const tmp = surahStart; surahStart = surahEnd; surahEnd = tmp;
+  }
+  let juzStart = clamp((parsed as any).juzStart, 1, 30);
+  let juzEnd = clamp((parsed as any).juzEnd, 1, 30);
+  if (juzStart !== null && juzEnd !== null && juzStart > juzEnd) {
+    const tmp = juzStart; juzStart = juzEnd; juzEnd = tmp;
+  }
+  const maxWordGapRaw = (parsed as any).maxWordGap;
+  const maxWordGap =
+    maxWordGapRaw === null || maxWordGapRaw === undefined
+      ? null
+      : (typeof maxWordGapRaw === 'number' && Number.isFinite(maxWordGapRaw)
+          ? Math.min(9, Math.max(0, Math.round(maxWordGapRaw)))
+          : null);
+  const matchMode =
+    (parsed as any).matchMode === 'contains' || (parsed as any).matchMode === 'root' || (parsed as any).matchMode === 'lemma'
+      ? (parsed as any).matchMode
+      : 'exact';
+  const revelation =
+    (parsed as any).revelation === 'meccan' || (parsed as any).revelation === 'medinan'
+      ? (parsed as any).revelation
+      : 'all';
   return {
-    matchMode: matchMode === 'contains' ? 'contains' : 'exact',
+    matchMode,
     wordTypes: types,
     exclude: exclusions,
+    revelation,
+    surahStart,
+    surahEnd,
+    juzStart,
+    juzEnd,
+    orderedPhrase: (parsed as any).orderedPhrase === true,
+    maxWordGap,
+    includeOpeningBasmala: (parsed as any).includeOpeningBasmala === true,
   };
+}
+
+/** Search match mode, word-type filters and exclusions. Defaults to the full-word matcher. */
+export function loadSearchOptions(): SearchOptions {
+  return normalizeSearchOptions(readJson(SEARCH_OPTIONS_KEY));
 }
 
 export function saveSearchOptions(options: SearchOptions) {
