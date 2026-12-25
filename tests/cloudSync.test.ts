@@ -60,6 +60,7 @@ mock.module('../src/lib/storage.js', {
     loadDisabledExtraRules: () => [],
     saveDisabledExtraRules: () => {},
     loadSearchOptions: () => ({ matchMode: 'exact', wordTypes: [], exclude: [] }),
+    normalizeSearchOptions: (v: any) => v,
     saveSearchOptions: () => {},
     loadTafsirEdition: () => 'default',
     saveTafsirEdition: () => {},

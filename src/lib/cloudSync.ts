@@ -1,7 +1,6 @@
 import { supabase } from './supabase';
 import type { AyahRef } from './storage';
 import type { HifzItem } from './storage';
-import type { SearchOptions } from './arabic';
 import {
   loadBookmarks,
   saveBookmarks,
@@ -30,6 +29,7 @@ import {
   loadDisabledExtraRules,
   saveDisabledExtraRules,
   loadSearchOptions,
+  normalizeSearchOptions,
   saveSearchOptions,
   loadTafsirEdition,
   saveTafsirEdition,
@@ -332,7 +332,7 @@ export async function cloudPull(options: CloudSyncOptions = {}): Promise<boolean
       if (payload.downloadUnit === 'juz' || payload.downloadUnit === 'hizb' || payload.downloadUnit === 'quarter') saveDownloadUnit(payload.downloadUnit);
       if (payload.downloadLocation === 'app' || payload.downloadLocation === 'folder') saveDownloadLocation(payload.downloadLocation);
       if (Array.isArray(payload.disabledExtraRules)) saveDisabledExtraRules(payload.disabledExtraRules as string[]);
-      if (payload.searchOptions && typeof payload.searchOptions === 'object') saveSearchOptions(payload.searchOptions as SearchOptions);
+      if (payload.searchOptions && typeof payload.searchOptions === 'object') saveSearchOptions(normalizeSearchOptions(payload.searchOptions));
       if (typeof payload.tafsirEdition === 'string') saveTafsirEdition(payload.tafsirEdition);
       if (typeof payload.tajweed === 'boolean') saveTajweed(payload.tajweed);
       if (typeof payload.highContrast === 'boolean') saveHighContrast(payload.highContrast);
@@ -407,7 +407,7 @@ export async function cloudPull(options: CloudSyncOptions = {}): Promise<boolean
     if (payload.downloadUnit === 'juz' || payload.downloadUnit === 'hizb' || payload.downloadUnit === 'quarter') saveDownloadUnit(payload.downloadUnit);
     if (payload.downloadLocation === 'app' || payload.downloadLocation === 'folder') saveDownloadLocation(payload.downloadLocation);
     if (Array.isArray(payload.disabledExtraRules)) saveDisabledExtraRules(payload.disabledExtraRules as string[]);
-    if (payload.searchOptions && typeof payload.searchOptions === 'object') saveSearchOptions(payload.searchOptions as SearchOptions);
+    if (payload.searchOptions && typeof payload.searchOptions === 'object') saveSearchOptions(normalizeSearchOptions(payload.searchOptions));
     if (typeof payload.tafsirEdition === 'string') saveTafsirEdition(payload.tafsirEdition);
     if (typeof payload.tajweed === 'boolean') saveTajweed(payload.tajweed);
     if (typeof payload.highContrast === 'boolean') saveHighContrast(payload.highContrast);
