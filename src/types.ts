@@ -53,7 +53,6 @@ export type TabId =
   | 'tafsir'
   | 'search'
   | 'stats'
-  | 'misc'
   | 'adhan'
   | 'adhan-year'
   | 'adhan-qibla'
@@ -61,7 +60,7 @@ export type TabId =
   | 'settings';
 
 /** Pages in the top and bottom bars. Each page can hold inner tabs. */
-export type MainTabId = 'quran' | 'tafsir' | 'search' | 'misc' | 'adhan' | 'settings';
+export type MainTabId = 'quran' | 'tafsir' | 'search' | 'adhan' | 'settings';
 
 export interface ReaderTarget {
   surah: number;

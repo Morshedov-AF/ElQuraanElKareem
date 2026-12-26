@@ -66,8 +66,8 @@ export interface DownloadTarget {
   entries: DownloadEntry[];
 }
 
-const DOWNLOADS_KEY = 'sakina:downloads';
-export const AUDIO_CACHE_PREFIX = 'sakina-audio-';
+const DOWNLOADS_KEY = 'elquraanelkareem:downloads';
+export const AUDIO_CACHE_PREFIX = 'elquraanelkareem-audio-';
 
 export function audioCacheName(reciterId: string): string {
   return `${AUDIO_CACHE_PREFIX}${reciterId}`;

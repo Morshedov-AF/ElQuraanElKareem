@@ -70,7 +70,7 @@ async function getJson(url, tries = 8) {
     for (const candidate of urls) {
       try {
         const res = await fetch(candidate, {
-          headers: { Accept: 'application/json', 'User-Agent': 'SakinaQuranApp/1.0 (static build data fetch)' },
+          headers: { Accept: 'application/json', 'User-Agent': 'elquraanelkareemQuranApp/1.0 (static build data fetch)' },
         });
         if (!res.ok) throw new Error(`HTTP ${res.status} for ${candidate}`);
         return await res.json();

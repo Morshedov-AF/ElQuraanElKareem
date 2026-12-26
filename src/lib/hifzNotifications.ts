@@ -15,8 +15,8 @@ export interface HifzNotificationSyncResult {
 
 const CHANNEL_ID = 'hifz-review';
 const ID_BASE = 840000;
-const EXTRA_KIND = 'sakina-hifz';
-const REMINDED_KEY = 'sakina:hifz-reminded';
+const EXTRA_KIND = 'elquraanelkareem-hifz';
+const REMINDED_KEY = 'elquraanelkareem:hifz-reminded';
 
 let memoryReminded: Record<string, number> = {};
 

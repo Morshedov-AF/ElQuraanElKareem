@@ -106,14 +106,20 @@ export interface MafatihSearchResult {
   chapter: string;
   kind: 'title' | 'text';
   snippet?: string;
+  paragraphIndex?: number;
 }
+
+const normalizeCache = new Map<string, { text: string; map: number[] }>();
 
 /** Removes diacritics and folds letter variants for Arabic text search. */
 export function normalizeArabic(text: string): { text: string; map: number[] } {
+  const cached = normalizeCache.get(text);
+  if (cached) return cached;
   let out = '';
   const map: number[] = [];
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
+    if (/\s/.test(ch)) continue;
     if (/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/.test(ch)) continue;
     let folded = ch;
     if ('أإآٱ'.includes(ch)) folded = 'ا';
@@ -129,7 +135,10 @@ export function normalizeArabic(text: string): { text: string; map: number[] } {
       map.push(i);
     }
   }
-  return { text: out, map };
+  const result = { text: out, map };
+  if (normalizeCache.size > 2000) normalizeCache.clear();
+  normalizeCache.set(text, result);
+  return result;
 }
 
 /** Makes a short text window around the first match of the folded query. */
@@ -147,32 +156,16 @@ function makeSnippet(text: string, folded: string): string | undefined {
 
 /** Returns original-text ranges that match the query, ignoring diacritics/letter variants. */
 export function getHighlightRanges(text: string, query: string): [number, number][] {
-  const q = normalizeArabic(query.trim()).text.replace(/\s+/g, ' ').trim();
+  const q = normalizeArabic(query.trim()).text;
   if (q.length < 2) return [];
   const norm = normalizeArabic(text);
-  let collapsed = '';
-  const map: number[] = [];
-  let prevSpace = false;
-  for (let i = 0; i < norm.text.length; i += 1) {
-    const ch = norm.text[i];
-    if (/\s/.test(ch)) {
-      if (prevSpace) continue;
-      collapsed += ' ';
-      map.push(norm.map[i]);
-      prevSpace = true;
-    } else {
-      collapsed += ch;
-      map.push(norm.map[i]);
-      prevSpace = false;
-    }
-  }
   const ranges: [number, number][] = [];
   let idx = 0;
   while (true) {
-    const found = collapsed.indexOf(q, idx);
+    const found = norm.text.indexOf(q, idx);
     if (found === -1) break;
-    const startOrig = map[found];
-    const endOrig = map[found + q.length - 1];
+    const startOrig = norm.map[found];
+    const endOrig = norm.map[found + q.length - 1];
     ranges.push([startOrig, endOrig + 1]);
     idx = found + Math.max(1, q.length);
   }
@@ -190,16 +183,15 @@ export function searchMafatihBook(
   book: MafatihBook,
   index: MafatihChapterGroup[],
   query: string,
-  limit = 60,
+  limit: number | null = 60,
 ): MafatihSearchResult[] {
-  const folded = normalizeArabic(query.trim()).text.replace(/\s+/g, ' ');
+  const folded = normalizeArabic(query.trim()).text;
   if (folded.length < 2) return [];
   const results: MafatihSearchResult[] = [];
 
   for (const group of index) {
     for (const entry of group.entries) {
-      if (results.length >= limit) return results;
-      if (normalizeArabic(entry.title).text.replace(/\s+/g, ' ').includes(folded)) {
+      if (normalizeArabic(entry.title).text.includes(folded)) {
         results.push({
           page: entry.page,
           title: entry.title,
@@ -211,22 +203,38 @@ export function searchMafatihBook(
   }
 
   for (let p = book.startPage; p <= book.endPage; p += 1) {
-    if (results.length >= limit) break;
     const paragraphs = book.pages[String(p)];
     if (!paragraphs || paragraphs.length === 0) continue;
     const full = paragraphs.join(' ');
     const snippet = makeSnippet(full, folded);
     if (!snippet) continue;
     const located = locateMafatihPage(book.toc, p);
+    let paragraphIndex = 0;
+    for (let i = 0; i < paragraphs.length; i += 1) {
+      if (normalizeArabic(paragraphs[i]).text.includes(folded)) {
+        paragraphIndex = i;
+        break;
+      }
+    }
     results.push({
       page: p,
       title: located.title,
       chapter: located.chapter,
       kind: 'text',
       snippet,
+      paragraphIndex,
     });
   }
-  return results;
+
+  // Sort by page ascending so the result jumper moves forward in page order.
+  results.sort((a, b) => {
+    if (a.page !== b.page) return a.page - b.page;
+    // Title hits before text hits on the same page.
+    if (a.kind !== b.kind) return a.kind === 'title' ? -1 : 1;
+    return (a.paragraphIndex ?? 0) - (b.paragraphIndex ?? 0);
+  });
+  if (limit === null) return results;
+  return results.slice(0, limit);
 }
 
 /** A search hit that also names the book it came from. */
@@ -238,19 +246,25 @@ export interface CrossMafatihSearchResult extends MafatihSearchResult {
 /** Searches both bundled books and labels each hit with its book. */
 export async function searchMafatihBooks(
   query: string,
-  limit = 60,
+  limit: number | null = 60,
+  perBookLimit: number | null = 10,
 ): Promise<CrossMafatihSearchResult[]> {
-  const folded = normalizeArabic(query.trim()).text.replace(/\s+/g, ' ');
+  const folded = normalizeArabic(query.trim()).text;
   if (folded.length < 2) return [];
   const results: CrossMafatihSearchResult[] = [];
-  const perBook = Math.max(10, Math.floor(limit / 2));
+  const perBook =
+    limit === null
+      ? null
+      : perBookLimit === null
+        ? null
+        : Math.max(perBookLimit, Math.floor(limit / 2));
   for (const source of ['mafatih', 'nahj'] as MafatihBookSource[]) {
-    if (results.length >= limit) break;
+    if (limit !== null && results.length >= limit) break;
     const book = await fetchMafatihBook(source);
     const index = buildMafatihIndex(book.toc);
     const found = searchMafatihBook(book, index, query, perBook);
     for (const item of found) {
-      if (results.length >= limit) break;
+      if (limit !== null && results.length >= limit) break;
       results.push({ ...item, source, bookTitle: book.title });
     }
   }

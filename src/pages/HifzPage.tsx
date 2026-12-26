@@ -20,6 +20,7 @@ export function HifzPage({
   onToggleHifz,
   onBack,
 }: HifzPageProps) {
+  void onBack;
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -38,9 +39,6 @@ export function HifzPage({
   return (
     <section className="hifz-page" id="hifz-page" aria-label="مراجعات الحفظ">
       <div className="hifz-page-head">
-        <button type="button" className="mode-btn" onClick={onBack} aria-label="العودة إلى القرآن">
-          العودة إلى القرآن
-        </button>
         <h2 className="ayah-info-title">
           مراجعات الحفظ{' '}
           <span className="count-pill">{formatNumber(hifz.length)}</span>

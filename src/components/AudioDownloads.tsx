@@ -20,7 +20,7 @@ import {
   folderSupported,
   loadAudioFolder,
 } from '../lib/audioFolder';
-import { ChevronDownIcon, CloseIcon, DownloadIcon } from './Icons';
+import { CloseIcon, DownloadIcon } from './Icons';
 
 const UNITS: DownloadSettingUnit[] = ['juz', 'hizb', 'quarter'];
 
@@ -269,8 +269,7 @@ export function AudioDownloads({
                   </option>
                 ))}
               </select>
-              <ChevronDownIcon size={18} className="select-chevron" />
-            </div>
+              </div>
           </div>
           <div className="reciter-field">
             <label htmlFor="audio-riwayah-select" className="field-label">
@@ -290,8 +289,7 @@ export function AudioDownloads({
                   </option>
                 ))}
               </select>
-              <ChevronDownIcon size={18} className="select-chevron" />
-            </div>
+              </div>
           </div>
         </div>
       )}
@@ -333,8 +331,7 @@ export function AudioDownloads({
               </option>
             ))}
           </select>
-          <ChevronDownIcon size={18} className="select-chevron" />
-        </div>
+          </div>
 
         <button type="button" className="download-btn" onClick={start} disabled={isDownloading || downloaded}>
           <DownloadIcon size={17} />

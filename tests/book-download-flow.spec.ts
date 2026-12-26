@@ -84,7 +84,7 @@ test('fake books server: first-use download, save, and offline reopen for Tafsir
       const now = new Date();
       const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
       try {
-        window.localStorage.setItem('sakina:ayah-of-day', key);
+        window.localStorage.setItem('elquraanelkareem:ayah-of-day', key);
       } catch {
         // Ignore storage failures.
       }
@@ -112,35 +112,35 @@ test('fake books server: first-use download, save, and offline reopen for Tafsir
     await expect
       .poll(async () =>
         page.evaluate(async (url) => {
-          const cache = await caches.open('sakina-books-v1');
+          const cache = await caches.open('elquraanelkareem-books-v1');
           return Boolean(await cache.match(url));
         }, MIZAN_SURAH_1_URL),
       )
       .toBe(true);
 
     // 3. Mafatih downloads on first use.
-    await page.locator('button.nav-link:has-text("متفرقات")').click();
+    await page.locator('button.nav-link:has-text("المكتبة")').click();
     await page.waitForLoadState('domcontentloaded');
-    await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+    await page.locator('button.library-home-btn:has-text("مفاتيح الجنان")').click();
     await expect(page.locator('.mafatih-search-box').first()).toBeVisible({ timeout: 60000 });
     expect(serverHits).toContain('/books/mafatih/book.json');
     await expect
       .poll(async () =>
         page.evaluate(async (url) => {
-          const cache = await caches.open('sakina-books-v1');
+          const cache = await caches.open('elquraanelkareem-books-v1');
           return Boolean(await cache.match(url));
         }, MAFATIH_BOOK_URL),
       )
       .toBe(true);
 
     // 4. Nahj downloads on first use.
-    await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
+    await page.locator('button.library-home-btn:has-text("نهج البلاغة")').click();
     await expect(page.locator('.mafatih-search-box').first()).toBeVisible({ timeout: 60000 });
     expect(serverHits).toContain('/books/nahj/book.json');
     await expect
       .poll(async () =>
         page.evaluate(async (url) => {
-          const cache = await caches.open('sakina-books-v1');
+          const cache = await caches.open('elquraanelkareem-books-v1');
           return Boolean(await cache.match(url));
         }, NAHJ_BOOK_URL),
       )
@@ -161,13 +161,13 @@ test('fake books server: first-use download, save, and offline reopen for Tafsir
     await expect(page.locator('.tafsir-ayah-body').first()).toBeVisible({ timeout: 60000 });
 
     // Mafatih
-    await page.locator('button.nav-link:has-text("متفرقات")').click();
+    await page.locator('button.nav-link:has-text("المكتبة")').click();
     await page.waitForLoadState('domcontentloaded');
-    await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+    await page.locator('button.library-home-btn:has-text("مفاتيح الجنان")').click();
     await expect(page.locator('.mafatih-search-box').first()).toBeVisible({ timeout: 60000 });
 
     // Nahj
-    await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
+    await page.locator('button.library-home-btn:has-text("نهج البلاغة")').click();
     await expect(page.locator('.mafatih-search-box').first()).toBeVisible({ timeout: 60000 });
 
     // No new server hits and no network requests for saved books.
@@ -217,7 +217,7 @@ test('fake books server: offline error when no copy is saved', async ({ page, co
       const now = new Date();
       const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
       try {
-        window.localStorage.setItem('sakina:ayah-of-day', key);
+        window.localStorage.setItem('elquraanelkareem:ayah-of-day', key);
       } catch {
         // Ignore storage failures.
       }
@@ -253,15 +253,15 @@ test('fake books server: offline error when no copy is saved', async ({ page, co
     ).toBeVisible({ timeout: 60000 });
 
     // Mafatih shows the offline message.
-    await page.locator('button.nav-link:has-text("متفرقات")').click();
+    await page.locator('button.nav-link:has-text("المكتبة")').click();
     await page.waitForLoadState('domcontentloaded');
-    await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+    await page.locator('button.library-home-btn:has-text("مفاتيح الجنان")').click();
     await expect(
       page.getByText('هذا الكتاب يحتاج إلى اتصال بالإنترنت للتنزيل أول مرة.').first(),
     ).toBeVisible({ timeout: 60000 });
 
     // Nahj shows the offline message.
-    await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
+    await page.locator('button.library-home-btn:has-text("نهج البلاغة")').click();
     await expect(
       page.getByText('هذا الكتاب يحتاج إلى اتصال بالإنترنت للتنزيل أول مرة.').first(),
     ).toBeVisible({ timeout: 60000 });

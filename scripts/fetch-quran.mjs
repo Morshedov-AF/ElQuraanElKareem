@@ -22,7 +22,7 @@ async function getJson(url) {
   const response = await fetch(url, {
     headers: {
       Accept: 'application/json',
-      'User-Agent': 'SakinaQuranApp/1.0 (static build data fetch)',
+      'User-Agent': 'elquraanelkareemQuranApp/1.0 (static build data fetch)',
     },
   });
   if (!response.ok) {

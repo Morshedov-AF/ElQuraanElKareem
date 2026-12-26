@@ -50,10 +50,10 @@ test('loadBookFile: stale refresh downloads and saves new copy, marks refreshed'
   const storage = makeStorage({});
   const { store } = makeCache();
   await refreshSavedBooks();
-  storage.set('sakina:books:version', 'new');
+  storage.set('elquraanelkareem:books:version', 'new');
   const oldBuf = new TextEncoder().encode(JSON.stringify({ v: 'old' })).buffer;
   store.set(BOOK_URL, oldBuf);
-  storage.set('sakina:books:refreshed', JSON.stringify([]));
+  storage.set('elquraanelkareem:books:refreshed', JSON.stringify([]));
 
   const newData = new TextEncoder().encode(JSON.stringify({ v: 'new' }));
   const originalFetch = globalThis.fetch;
@@ -73,7 +73,7 @@ test('loadBookFile: stale refresh downloads and saves new copy, marks refreshed'
     assert.ok(saved);
     assert.equal(JSON.parse(new TextDecoder().decode(saved)).v, 'new');
     // marked refreshed
-    const refreshed = JSON.parse(storage.get('sakina:books:refreshed')!);
+    const refreshed = JSON.parse(storage.get('elquraanelkareem:books:refreshed')!);
     assert.ok(refreshed.includes(REL));
   } finally {
     globalThis.fetch = originalFetch;
@@ -84,10 +84,10 @@ test('loadBookFile: stale refresh network failure falls back to old saved copy',
   const storage = makeStorage({});
   const { store } = makeCache();
   await refreshSavedBooks();
-  storage.set('sakina:books:version', 'new');
+  storage.set('elquraanelkareem:books:version', 'new');
   const oldBuf = new TextEncoder().encode(JSON.stringify({ v: 'old' })).buffer;
   store.set(BOOK_URL, oldBuf);
-  storage.set('sakina:books:refreshed', JSON.stringify([]));
+  storage.set('elquraanelkareem:books:refreshed', JSON.stringify([]));
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async () => {
@@ -107,10 +107,10 @@ test('loadBookFile: already refreshed uses saved copy without fetch', async () =
   const storage = makeStorage({});
   const { store } = makeCache();
   await refreshSavedBooks();
-  storage.set('sakina:books:version', 'new');
+  storage.set('elquraanelkareem:books:version', 'new');
   const oldBuf = new TextEncoder().encode(JSON.stringify({ v: 'saved' })).buffer;
   store.set(BOOK_URL, oldBuf);
-  storage.set('sakina:books:refreshed', JSON.stringify([REL]));
+  storage.set('elquraanelkareem:books:refreshed', JSON.stringify([REL]));
 
   const originalFetch = globalThis.fetch;
   let fetched = 0;

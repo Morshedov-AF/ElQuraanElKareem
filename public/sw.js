@@ -1,11 +1,11 @@
 // Offline cache for the app shell, including the Quran corpus chunks.
-// Audio downloads use their own sakina-audio-* caches and are never touched here.
+// Audio downloads use their own elquraanelkareem-audio-* caches and are never touched here.
 // Tafsir, translation, Mafatih and Nahj books are not precached: the app
 // downloads them from the GitHub books repo on first use into the
-// sakina-books-* caches.
-const SHELL_CACHE_PREFIX = 'sakina-shell-';
+// elquraanelkareem-books-* caches.
+const SHELL_CACHE_PREFIX = 'elquraanelkareem-shell-';
 const SHELL_CACHE = SHELL_CACHE_PREFIX + 'v7';
-const AUDIO_CACHE_PREFIX = 'sakina-audio-';
+const AUDIO_CACHE_PREFIX = 'elquraanelkareem-audio-';
 
 function isAudioCache(name) {
   return name.startsWith(AUDIO_CACHE_PREFIX);

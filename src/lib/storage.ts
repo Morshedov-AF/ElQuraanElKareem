@@ -13,27 +13,33 @@ export interface AyahRef {
   ayah: number;
 }
 
-const BOOKMARKS_KEY = 'sakina:bookmarks';
-const LAST_READ_KEY = 'sakina:last-read';
-const LEGACY_LAST_SURAH_KEY = 'sakina:last-surah';
-const FONT_LEVEL_KEY = 'sakina:font-level';
-const LINE_SPACING_KEY = 'sakina:line-spacing';
-const APP_FONT_LEVEL_KEY = 'sakina:app-font-level';
-const APP_LINE_SPACING_KEY = 'sakina:app-line-spacing';
-const TEXT_FONT_LEVEL_KEY = 'sakina:text-font-level';
-const TEXT_LINE_SPACING_KEY = 'sakina:text-line-spacing';
-const NIGHT_MODE_KEY = 'sakina:night-mode';
-const RECITER_KEY = 'sakina:reciter';
-const RIWAYAH_KEY = 'sakina:riwayah';
-const QURAN_FONT_KEY = 'sakina:quran-font';
-const DOWNLOAD_UNIT_KEY = 'sakina:download-unit';
-const DOWNLOAD_LOCATION_KEY = 'sakina:download-location';
-const MORPH_EXTRA_OFF_KEY = 'sakina:morph-extra-off';
-const SEARCH_OPTIONS_KEY = 'sakina:search-options';
-const NOTES_KEY = 'sakina:bookmark-notes';
-const TAFSIR_EDITION_KEY = 'sakina:tafsir-edition';
-const HIFZ_KEY = 'sakina:hifz';
-const LOCAL_UPDATED_KEY = 'sakina:local-updated';
+const BOOKMARKS_KEY = 'elquraanelkareem:bookmarks';
+const LAST_READ_KEY = 'elquraanelkareem:last-read';
+const LEGACY_LAST_SURAH_KEY = 'elquraanelkareem:last-surah';
+const FONT_LEVEL_KEY = 'elquraanelkareem:font-level';
+const LINE_SPACING_KEY = 'elquraanelkareem:line-spacing';
+const APP_FONT_LEVEL_KEY = 'elquraanelkareem:app-font-level';
+const APP_LINE_SPACING_KEY = 'elquraanelkareem:app-line-spacing';
+const TEXT_FONT_LEVEL_KEY = 'elquraanelkareem:text-font-level';
+const TEXT_LINE_SPACING_KEY = 'elquraanelkareem:text-line-spacing';
+const NIGHT_MODE_KEY = 'elquraanelkareem:night-mode';
+const RECITER_KEY = 'elquraanelkareem:reciter';
+const RIWAYAH_KEY = 'elquraanelkareem:riwayah';
+const QURAN_FONT_KEY = 'elquraanelkareem:quran-font';
+const DOWNLOAD_UNIT_KEY = 'elquraanelkareem:download-unit';
+const DOWNLOAD_LOCATION_KEY = 'elquraanelkareem:download-location';
+const MORPH_EXTRA_OFF_KEY = 'elquraanelkareem:morph-extra-off';
+const SEARCH_OPTIONS_KEY = 'elquraanelkareem:search-options';
+const IN_BOOK_SEARCH_LIMIT_KEY = 'elquraanelkareem:in-book-search-limit';
+const ALL_BOOKS_SEARCH_LIMIT_KEY = 'elquraanelkareem:all-books-search-limit';
+const PER_BOOK_SEARCH_LIMIT_KEY = 'elquraanelkareem:per-book-search-limit';
+const DEFAULT_IN_BOOK_SEARCH_LIMIT = 60;
+const DEFAULT_ALL_BOOKS_SEARCH_LIMIT = 20;
+const DEFAULT_PER_BOOK_SEARCH_LIMIT = 10;
+const NOTES_KEY = 'elquraanelkareem:bookmark-notes';
+const TAFSIR_EDITION_KEY = 'elquraanelkareem:tafsir-edition';
+const HIFZ_KEY = 'elquraanelkareem:hifz';
+const LOCAL_UPDATED_KEY = 'elquraanelkareem:local-updated';
 let suppressLocalTouch = false;
 
 /** Multipliers for the Quran text in the reader, from smallest to largest. */
@@ -56,7 +62,8 @@ export function isAyahRef(value: unknown): value is AyahRef {
 
 function readJson(key: string): unknown {
   try {
-    const raw = window.localStorage.getItem(key);
+    const storage = (globalThis as any).localStorage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    const raw = storage ? storage.getItem(key) : null;
     return raw ? JSON.parse(raw) : null;
   } catch (err) {
     console.warn(err);
@@ -67,7 +74,8 @@ function readJson(key: string): unknown {
 
 function writeJson(key: string, value: unknown) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    const storage = (globalThis as any).localStorage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    if (storage) storage.setItem(key, JSON.stringify(value));
   } catch (err) {
     console.warn(err);
     // Ignore storage failures; the app still works for this session.
@@ -84,7 +92,8 @@ export function setSuppressLocalTouch(value: boolean) {
 export function touchLocalData() {
   if (suppressLocalTouch) return;
   try {
-    window.localStorage.setItem(LOCAL_UPDATED_KEY, new Date().toISOString());
+    const storage = (globalThis as any).localStorage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    if (storage) storage.setItem(LOCAL_UPDATED_KEY, new Date().toISOString());
   } catch (err) {
     console.warn(err);
     // Ignore storage failures.
@@ -173,7 +182,7 @@ export function loadHifz(): HifzItem[] {
 export function saveHifz(items: HifzItem[]) {
   writeJson(HIFZ_KEY, items);
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('sakina:hifz-changed'));
+    window.dispatchEvent(new CustomEvent('elquraanelkareem:hifz-changed'));
   }
 }
 
@@ -424,4 +433,51 @@ export function loadSearchOptions(): SearchOptions {
 
 export function saveSearchOptions(options: SearchOptions) {
   writeJson(SEARCH_OPTIONS_KEY, options);
+}
+
+/** Max number of results returned by an in-book search. null = unlimited. */
+export function loadInBookSearchLimit(): number | null {
+  const raw = readJson(IN_BOOK_SEARCH_LIMIT_KEY);
+  if (raw === null) return DEFAULT_IN_BOOK_SEARCH_LIMIT;
+  if (raw === 'unlimited') return null;
+  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' ? Number(raw) : NaN);
+  if (!Number.isFinite(n)) return DEFAULT_IN_BOOK_SEARCH_LIMIT;
+  if (n <= 0) return null;
+  return Math.min(500, Math.max(1, Math.round(n)));
+}
+
+export function saveInBookSearchLimit(limit: number | null) {
+  if (limit === null) writeJson(IN_BOOK_SEARCH_LIMIT_KEY, 0);
+  else writeJson(IN_BOOK_SEARCH_LIMIT_KEY, Math.min(500, Math.max(1, Math.round(limit))));
+}
+
+/** Max number of results returned by the all-books search. null = unlimited. */
+export function loadAllBooksSearchLimit(): number | null {
+  const raw = readJson(ALL_BOOKS_SEARCH_LIMIT_KEY);
+  if (raw === null) return DEFAULT_ALL_BOOKS_SEARCH_LIMIT;
+  if (raw === 'unlimited') return null;
+  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' ? Number(raw) : NaN);
+  if (!Number.isFinite(n)) return DEFAULT_ALL_BOOKS_SEARCH_LIMIT;
+  if (n <= 0) return null;
+  return Math.min(500, Math.max(1, Math.round(n)));
+}
+
+export function saveAllBooksSearchLimit(limit: number | null) {
+  if (limit === null) writeJson(ALL_BOOKS_SEARCH_LIMIT_KEY, 0);
+  else writeJson(ALL_BOOKS_SEARCH_LIMIT_KEY, Math.min(500, Math.max(1, Math.round(limit))));
+}
+
+export function loadPerBookSearchLimit(): number | null {
+  const raw = readJson(PER_BOOK_SEARCH_LIMIT_KEY);
+  if (raw === null) return DEFAULT_PER_BOOK_SEARCH_LIMIT;
+  if (raw === 'unlimited') return null;
+  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' ? Number(raw) : NaN);
+  if (!Number.isFinite(n)) return DEFAULT_PER_BOOK_SEARCH_LIMIT;
+  if (n <= 0) return null;
+  return Math.min(500, Math.max(1, Math.round(n)));
+}
+
+export function savePerBookSearchLimit(limit: number | null) {
+  if (limit === null) writeJson(PER_BOOK_SEARCH_LIMIT_KEY, 0);
+  else writeJson(PER_BOOK_SEARCH_LIMIT_KEY, Math.min(500, Math.max(1, Math.round(limit))));
 }

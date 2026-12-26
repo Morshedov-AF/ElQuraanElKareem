@@ -38,6 +38,9 @@ import {
   loadReciterId,
   loadRiwayahId,
   loadSearchOptions,
+  loadInBookSearchLimit,
+  loadAllBooksSearchLimit,
+  loadPerBookSearchLimit,
   saveBookmarks,
   saveDisabledExtraRules,
   saveDownloadLocation,
@@ -55,6 +58,9 @@ import {
   saveReciterId,
   saveRiwayahId,
   saveSearchOptions,
+  saveInBookSearchLimit,
+  saveAllBooksSearchLimit,
+  savePerBookSearchLimit,
 } from './lib/storage';
 import type { AyahRef } from './lib/storage';
 import { validateImport } from './lib/importValidation';
@@ -68,7 +74,6 @@ import { ReadSection } from './sections/ReadSection';
 const SearchSection = lazy(() => import('./sections/SearchSection').then((m) => ({ default: m.SearchSection })));
 const StatsSection = lazy(() => import('./sections/StatsSection').then((m) => ({ default: m.StatsSection })));
 const TafsirSection = lazy(() => import('./sections/TafsirSection').then((m) => ({ default: m.TafsirSection })));
-const MiscSection = lazy(() => import('./sections/MiscSection').then((m) => ({ default: m.MiscSection })));
 const PrayerSection = lazy(() => import('./sections/PrayerSection').then((m) => ({ default: m.PrayerSection })));
 const SettingsSection = lazy(() => import('./sections/SettingsSection').then((m) => ({ default: m.SettingsSection })));
 const SectionTabs = lazy(() => import('./components/SectionTabs').then((m) => ({ default: m.SectionTabs })));
@@ -76,7 +81,6 @@ const SectionTabs = lazy(() => import('./components/SectionTabs').then((m) => ({
 import {
   BookOpenIcon,
   CloseIcon,
-  GridIcon,
   LogoMark,
   MosqueIcon,
   PauseIcon,
@@ -107,7 +111,6 @@ const GROUP_OF: Record<TabId, MainTabId> = {
   tafsir: 'tafsir',
   search: 'search',
   stats: 'search',
-  misc: 'misc',
   adhan: 'adhan',
   'adhan-year': 'adhan',
   'adhan-qibla': 'adhan',
@@ -120,7 +123,6 @@ const GROUP_DEFAULT: Record<MainTabId, TabId> = {
   quran: 'read',
   tafsir: 'tafsir',
   search: 'search',
-  misc: 'misc',
   adhan: 'adhan',
   settings: 'settings',
 };
@@ -134,7 +136,6 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
     { id: 'quran', label: t('quran'), shortLabel: t('quran'), icon: BookOpenIcon },
     { id: 'tafsir', label: t('tafsir'), shortLabel: t('tafsir'), icon: TafsirIcon },
     { id: 'search', label: t('search'), shortLabel: t('search'), icon: SearchIcon },
-    { id: 'misc', label: t('misc'), shortLabel: t('misc'), icon: GridIcon },
     { id: 'adhan', label: t('adhan'), shortLabel: t('adhan'), icon: MosqueIcon },
     { id: 'settings', label: t('settings'), shortLabel: t('settings'), icon: SettingsIcon },
   ];
@@ -163,29 +164,29 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
   const [riwayahId, setRiwayahId] = useState(() => resolveRiwayahId(loadReciterId(), loadRiwayahId()));
   const [quranFontId, setQuranFontId] = useState(loadQuranFontId);
   const [downloadUnit, setDownloadUnit] = useState<DownloadSettingUnit>(loadDownloadUnit);
-  const [khatmGoal, setKhatmGoal] = useState<number>(() => Number(localStorage.getItem('sakina:khatm:goal') || 5));
+  const [khatmGoal, setKhatmGoal] = useState<number>(() => Number(localStorage.getItem('elquraanelkareem:khatm:goal') || 5));
   const [khatmToday, setKhatmToday] = useState<number>(() => {
-    const last = localStorage.getItem('sakina:khatm:lastDate');
+    const last = localStorage.getItem('elquraanelkareem:khatm:lastDate');
     const today = new Date().toISOString().slice(0, 10);
     if (last !== today) return 0;
-    return Number(localStorage.getItem('sakina:khatm:today') || 0);
+    return Number(localStorage.getItem('elquraanelkareem:khatm:today') || 0);
   });
-  const [khatmStreak, setKhatmStreak] = useState<number>(() => Number(localStorage.getItem('sakina:khatm:streak') || 0));
-  const [notifEnabled, setNotifEnabled] = useState<boolean>(() => localStorage.getItem('sakina:notif:enabled') === '1');
-  const [notifTime, setNotifTime] = useState<string>(() => localStorage.getItem('sakina:notif:time') || '08:00');
+  const [khatmStreak, setKhatmStreak] = useState<number>(() => Number(localStorage.getItem('elquraanelkareem:khatm:streak') || 0));
+  const [notifEnabled, setNotifEnabled] = useState<boolean>(() => localStorage.getItem('elquraanelkareem:notif:enabled') === '1');
+  const [notifTime, setNotifTime] = useState<string>(() => localStorage.getItem('elquraanelkareem:notif:time') || '08:00');
 
   useEffect(() => {
     const today = new Date().toISOString().slice(0, 10);
-    localStorage.setItem('sakina:khatm:goal', String(khatmGoal));
-    localStorage.setItem('sakina:khatm:today', String(khatmToday));
-    localStorage.setItem('sakina:khatm:streak', String(khatmStreak));
-    localStorage.setItem('sakina:khatm:lastDate', today);
+    localStorage.setItem('elquraanelkareem:khatm:goal', String(khatmGoal));
+    localStorage.setItem('elquraanelkareem:khatm:today', String(khatmToday));
+    localStorage.setItem('elquraanelkareem:khatm:streak', String(khatmStreak));
+    localStorage.setItem('elquraanelkareem:khatm:lastDate', today);
     try {
-      const raw = localStorage.getItem('sakina:khatm:history');
+      const raw = localStorage.getItem('elquraanelkareem:khatm:history');
       const history = raw ? JSON.parse(raw) : {};
       if (history && typeof history === 'object' && !Array.isArray(history)) {
         history[today] = khatmToday;
-        localStorage.setItem('sakina:khatm:history', JSON.stringify(history));
+        localStorage.setItem('elquraanelkareem:khatm:history', JSON.stringify(history));
       }
     } catch (err) {
       console.warn(err);
@@ -194,8 +195,8 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
   }, [khatmGoal, khatmToday, khatmStreak]);
 
   useEffect(() => {
-    localStorage.setItem('sakina:notif:enabled', notifEnabled ? '1' : '0');
-    localStorage.setItem('sakina:notif:time', notifTime);
+    localStorage.setItem('elquraanelkareem:notif:enabled', notifEnabled ? '1' : '0');
+    localStorage.setItem('elquraanelkareem:notif:time', notifTime);
   }, [notifEnabled, notifTime]);
 
   useEffect(() => {
@@ -231,6 +232,9 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
   const [disabledExtraRules, setDisabledExtraRules] = useState<string[]>(loadDisabledExtraRules);
   const [morphVersion, setMorphVersion] = useState(0);
   const [searchOptions, setSearchOptions] = useState<SearchOptions>(loadSearchOptions);
+  const [inBookSearchLimit, setInBookSearchLimit] = useState<number | null>(loadInBookSearchLimit());
+  const [allBooksSearchLimit, setAllBooksSearchLimit] = useState<number | null>(loadAllBooksSearchLimit());
+  const [perBookSearchLimit, setPerBookSearchLimit] = useState<number | null>(loadPerBookSearchLimit());
   const jumpToken = useRef(0);
   const focusToken = useRef(0);
 
@@ -253,11 +257,18 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
   const player = useAudioPlayer(quran.surahs, surahNumber, recitation, advanceToNextSurah);
   useEffect(() => {
     player.setSleepTimer(sleepChoice);
-  }, [sleepChoice, player]);
-  // Reset the selected sleep duration when the timer expires.
+  }, [sleepChoice]);
+  // Track whether a sleep timer is active, so we only reset the choice when it expires.
+  const sleepActiveRef = useRef(false);
   useEffect(() => {
-    if (sleepChoice !== null && player.sleepTimer === null) setSleepChoice(null);
-  }, [player.sleepTimer, sleepChoice]);
+    if (sleepChoice !== null) sleepActiveRef.current = true;
+  }, [sleepChoice]);
+  useEffect(() => {
+    if (sleepActiveRef.current && player.sleepRemaining === null) {
+      sleepActiveRef.current = false;
+      setSleepChoice(null);
+    }
+  }, [player.sleepRemaining]);
   // Close the compact hifz menu on outside click or Escape.
   useEffect(() => {
     if (!showHifzMenu) return;
@@ -507,6 +518,18 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
     setSearchOptions(next);
     saveSearchOptions(next);
   }, []);
+  const changeInBookSearchLimit = useCallback((next: number | null) => {
+    setInBookSearchLimit(next);
+    saveInBookSearchLimit(next);
+  }, []);
+  const changeAllBooksSearchLimit = useCallback((next: number | null) => {
+    setAllBooksSearchLimit(next);
+    saveAllBooksSearchLimit(next);
+  }, []);
+  const changePerBookSearchLimit = useCallback((next: number | null) => {
+    setPerBookSearchLimit(next);
+    savePerBookSearchLimit(next);
+  }, []);
 
   let miniStatus = '';
   if (player.error) miniStatus = 'تعذّر التشغيل';
@@ -558,7 +581,7 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
       </header>
 
       <main
-        className={`app-main${activeGroup === 'search' ? ' is-search' : ''}${activeGroup === 'misc' || activeGroup === 'tafsir' ? ' is-misc' : ''}${activeGroup === 'adhan' ? ' is-prayer' : ''}`}
+        className={`app-main${activeGroup === 'search' ? ' is-search' : ''}${activeGroup === 'tafsir' ? ' is-library' : ''}${activeGroup === 'adhan' ? ' is-prayer' : ''}`}
       >
         <Suspense fallback={null}>
         <section className="section quran-page" id="quran" hidden={activeGroup !== 'quran'} aria-label="القرآن الكريم">
@@ -584,11 +607,10 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
             onReadAyah={saveReadPosition}
             onGoToDownloadJuz={goToDownloadJuz}
             khatmGoal={khatmGoal}
-            khatmToday={khatmToday}
             khatmStreak={khatmStreak}
             onKhatmIncrement={() => {
               const today = new Date().toISOString().slice(0, 10);
-              const last = localStorage.getItem('sakina:khatm:lastDate');
+              const last = localStorage.getItem('elquraanelkareem:khatm:lastDate');
               let streak = khatmStreak;
               if (last !== today) {
                 const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
@@ -631,9 +653,8 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
           />
         </section>
 
-        <TafsirSection active={activeGroup === 'tafsir'} onOpenAyah={openAyah} />
+        <TafsirSection active={activeGroup === 'tafsir'} inBookSearchLimit={inBookSearchLimit} allBooksSearchLimit={allBooksSearchLimit} perBookSearchLimit={perBookSearchLimit} />
 
-        <MiscSection active={activeGroup === 'misc'} />
 
         <PrayerSection
           active={activeGroup === 'adhan'}
@@ -694,13 +715,18 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
           onExportData={exportData}
           onImportData={importData}
           khatmGoal={khatmGoal}
-          khatmToday={khatmToday}
           khatmStreak={khatmStreak}
           onKhatmGoalChange={setKhatmGoal}
           notifEnabled={notifEnabled}
           notifTime={notifTime}
           onNotifEnabledChange={setNotifEnabled}
           onNotifTimeChange={setNotifTime}
+          inBookSearchLimit={inBookSearchLimit}
+          onInBookSearchLimitChange={changeInBookSearchLimit}
+          allBooksSearchLimit={allBooksSearchLimit}
+          onAllBooksSearchLimitChange={changeAllBooksSearchLimit}
+          perBookSearchLimit={perBookSearchLimit}
+          onPerBookSearchLimitChange={changePerBookSearchLimit}
         />
         </Suspense>
       </main>
@@ -738,8 +764,54 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
             <span className="mini-time" dir="ltr">
               {formatTime(player.duration)}
             </span>
+            <button type="button" className="mini-btn" onClick={player.stop} aria-label="إيقاف التلاوة">
+              <CloseIcon size={18} />
+            </button>
           </div>
           <div className="mini-control-row">
+            <button
+              type="button"
+              className="mini-btn mini-play"
+              onClick={() => player.toggle()}
+              aria-label={player.isPlaying || player.isLoading ? 'إيقاف مؤقت' : 'متابعة التشغيل'}
+            >
+              {player.isLoading ? (
+                <span className="spinner small" aria-hidden="true" />
+              ) : player.isPlaying ? (
+                <PauseIcon size={18} />
+              ) : (
+                <PlayIcon size={18} />
+              )}
+            </button>
+            <button
+              type="button"
+              className="mini-btn mini-rate"
+              onClick={player.cycleRate}
+              aria-label={`سرعة التلاوة ${player.rate} ضعف`}
+              title="سرعة التلاوة"
+            >
+              <span dir="ltr">{player.rate}×</span>
+            </button>
+            <input
+              type="range"
+              className="mini-volume"
+              min={0}
+              max={1}
+              step={0.05}
+              value={player.muted ? 0 : player.volume}
+              onChange={(event) => player.setVolume(Number(event.target.value))}
+              aria-label="مستوى الصوت"
+            />
+            <button
+              type="button"
+              className="mini-btn mini-mute"
+              onClick={player.toggleMute}
+              aria-pressed={player.muted}
+              aria-label={player.muted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
+              title="كتم الصوت"
+            >
+              <span>{player.muted || player.volume === 0 ? '🔇' : '🔊'}</span>
+            </button>
             <button type="button" className="mini-main" onClick={goToListen} aria-label="الانتقال إلى التلاوة">
               <span className={`mini-eq${player.isPlaying ? ' is-on' : ''}`} aria-hidden="true">
                 <i />
@@ -753,15 +825,20 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
                 </span>
               </span>
             </button>
+          </div>
+          <div className="mini-control-row">
             <button
               type="button"
-              className={`mini-btn mini-repeat${player.repeatMode === 'one' ? ' is-on' : ''}`}
-              onClick={player.toggleRepeat}
-              aria-pressed={player.repeatMode === 'one'}
-              aria-label="تكرار الآية"
-              title="تكرار الآية"
+              className={`mini-btn mini-sleep${sleepChoice ? ' is-on' : ''}`}
+              onClick={() => {
+                const choices: (number | null)[] = [null, 15, 30, 45, 60];
+                const idx = choices.indexOf(sleepChoice);
+                setSleepChoice(choices[(idx + 1) % choices.length]);
+              }}
+              aria-label="مؤقت النوم"
+              title="مؤقت النوم"
             >
-              <span>↺</span>
+              <span dir="ltr">{player.sleepRemaining !== null ? `${Math.ceil(player.sleepRemaining / 60)}` : '⏱'}</span>
             </button>
             <button
               type="button"
@@ -772,6 +849,16 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
               title="التشغيل المتواصل"
             >
               <span>∞</span>
+            </button>
+            <button
+              type="button"
+              className={`mini-btn mini-repeat${player.repeatMode === 'one' ? ' is-on' : ''}`}
+              onClick={player.toggleRepeat}
+              aria-pressed={player.repeatMode === 'one'}
+              aria-label="تكرار الآية"
+              title="تكرار الآية"
+            >
+              <span>↺</span>
             </button>
             <div className="mini-hifz-wrap" ref={hifzMenuRef} style={{ position: 'relative' }}>
               <button
@@ -795,67 +882,9 @@ function QuranApp({ initialTab = 'read' }: { initialTab?: TabId }) {
                 </div>
               )}
             </div>
-            <button
-              type="button"
-              className={`mini-btn mini-sleep${sleepChoice ? ' is-on' : ''}`}
-              onClick={() => {
-                const choices: (number | null)[] = [null, 15, 30, 45, 60];
-                const idx = choices.indexOf(sleepChoice);
-                setSleepChoice(choices[(idx + 1) % choices.length]);
-              }}
-              aria-label="مؤقت النوم"
-              title="مؤقت النوم"
-            >
-              <span dir="ltr">{player.sleepRemaining !== null ? `${Math.ceil(player.sleepRemaining / 60)}` : '⏱'}</span>
-            </button>
-            <button
-              type="button"
-              className="mini-btn mini-mute"
-              onClick={player.toggleMute}
-              aria-pressed={player.muted}
-              aria-label={player.muted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
-              title="كتم الصوت"
-            >
-              <span>{player.muted || player.volume === 0 ? '🔇' : '🔊'}</span>
-            </button>
-            <input
-              type="range"
-              className="mini-volume"
-              min={0}
-              max={1}
-              step={0.05}
-              value={player.muted ? 0 : player.volume}
-              onChange={(event) => player.setVolume(Number(event.target.value))}
-              aria-label="مستوى الصوت"
-            />
-            <button
-              type="button"
-              className="mini-btn mini-rate"
-              onClick={player.cycleRate}
-              aria-label={`سرعة التلاوة ${player.rate} ضعف`}
-              title="سرعة التلاوة"
-            >
-              <span dir="ltr">{player.rate}×</span>
-            </button>
-            <button
-              type="button"
-              className="mini-btn mini-play"
-              onClick={() => player.toggle()}
-              aria-label={player.isPlaying || player.isLoading ? 'إيقاف مؤقت' : 'متابعة التشغيل'}
-            >
-              {player.isLoading ? (
-                <span className="spinner small" aria-hidden="true" />
-              ) : player.isPlaying ? (
-                <PauseIcon size={18} />
-              ) : (
-                <PlayIcon size={18} />
-              )}
-            </button>
-            <button type="button" className="mini-btn" onClick={player.stop} aria-label="إيقاف التلاوة">
-              <CloseIcon size={18} />
-            </button>
           </div>
         </div>
+
         </>
       )}
 
@@ -952,9 +981,9 @@ export default function App() {
     };
     schedule();
     const onChange = () => schedule();
-    window.addEventListener('sakina:hifz-changed', onChange);
+    window.addEventListener('elquraanelkareem:hifz-changed', onChange);
     return () => {
-      window.removeEventListener('sakina:hifz-changed', onChange);
+      window.removeEventListener('elquraanelkareem:hifz-changed', onChange);
       if (timer) window.clearTimeout(timer);
     };
   }, []);
@@ -965,8 +994,8 @@ export default function App() {
     if (!Capacitor.isNativePlatform()) return;
     let fresh = false;
     try {
-      fresh = sessionStorage.getItem('sakina-notif-fresh-start') !== '1';
-      if (fresh) sessionStorage.setItem('sakina-notif-fresh-start', '1');
+      fresh = sessionStorage.getItem('elquraanelkareem-notif-fresh-start') !== '1';
+      if (fresh) sessionStorage.setItem('elquraanelkareem-notif-fresh-start', '1');
     } catch (err) {
       console.warn(err);
       fresh = true;

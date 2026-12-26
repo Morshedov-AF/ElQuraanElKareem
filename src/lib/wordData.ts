@@ -6,7 +6,7 @@ export interface WordInfo {
   translation: string;
 }
 
-const CACHE_PREFIX = 'sakina-words-';
+const CACHE_PREFIX = 'elquraanelkareem-words-';
 
 function cacheKey(surah: number): string {
   return `${CACHE_PREFIX}${surah}`;

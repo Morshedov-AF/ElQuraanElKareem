@@ -4,7 +4,7 @@ import { formatNumber } from '../lib/arabic';
 import { quran } from '../lib/corpus';
 import { CloseIcon } from './Icons';
 
-const SEEN_KEY = 'sakina:ayah-of-day';
+const SEEN_KEY = 'elquraanelkareem:ayah-of-day';
 
 /** Local date key such as "2026-12-22", so the ayah changes at local midnight. */
 function todayKey(): string {

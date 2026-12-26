@@ -67,7 +67,7 @@ export function createDefaultPrayerSettings(): PrayerSettings {
 
 export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = createDefaultPrayerSettings();
 
-const STORAGE_KEY = 'sakina:prayer-settings';
+const STORAGE_KEY = 'elquraanelkareem:prayer-settings';
 
 const isNative = () => Capacitor.isNativePlatform();
 

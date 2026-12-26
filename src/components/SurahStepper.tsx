@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { RawSurah } from '../types';
 import { ayahCountText, formatNumber } from '../lib/arabic';
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons';
+import { ChevronLeftIcon, ChevronRightIcon } from './Icons';
 
 export interface SpecialPageOption {
   id: string;
@@ -105,7 +105,6 @@ export function SurahStepper({
             </option>
           ))}
         </select>
-        <ChevronDownIcon size={18} className="select-chevron" />
       </div>
 
       <button

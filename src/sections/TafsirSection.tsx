@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { downloadTafsirBook, fetchTafsirSurah, fetchTafsirIndex, type TafsirSurah } from '../lib/tafsirFetch';
+import { downloadTafsirBook, fetchTafsirSurah, fetchTafsirIndex, TAFSIR_EDITIONS, type TafsirSurah } from '../lib/tafsirFetch';
 import { describeBookError, registerBookCacheReset } from '../lib/remoteBooks';
 import { formatNumber } from '../lib/arabic';
+import { useBookSearch } from '../lib/useBookSearch';
+import { BookSearchRow } from '../components/BookSearchRow';
 import { quran } from '../lib/corpus';
 import { normalizeArabic } from '../lib/tafsirSearch.js';
+import { PROPHET_BIO } from '../data/misc';
+import islamicHistoryData from '../data/islamicHistory12.json';
+import { searchMafatihBooks, getHighlightRanges } from '../lib/mafatih';
+import { afterRender } from '../lib/scroll';
 import { Fold } from '../components/Fold';
+import { DownloadIcon, ChevronRightIcon } from '../components/Icons';
 import { MafatihBook } from '../components/MafatihBook';
-import { SectionTabs } from '../components/SectionTabs';
-import { BookSearchPanel, FiqhPanel, TajweedPanel } from './MiscSection';
+import { FiqhPanel, TajweedPanel, ProphetPanel, HistoryPanel } from './BookPanels';
 import { TAFSIR_BIOS, type TafsirBio } from '../data/tafsirBios';
+import tajweedBookData from '../data/riwayatTajweed20.json';
+import fiqhEncyclopediaData from '../data/fiqhEncyclopedia.json';
 
 type TafsirTab =
   | 'mizan'
@@ -19,7 +27,8 @@ type TafsirTab =
   | 'fiqh'
   | 'nahj'
   | 'mafatih'
-  | 'booksearch';
+  | 'prophet'
+  | 'history';
 
 const TAFSIR_TABS: { id: TafsirTab; label: string }[] = [
   { id: 'mizan', label: 'تفسير الميزان' },
@@ -30,7 +39,8 @@ const TAFSIR_TABS: { id: TafsirTab; label: string }[] = [
   { id: 'fiqh', label: 'الفقه' },
   { id: 'nahj', label: 'نهج البلاغة' },
   { id: 'mafatih', label: 'مفاتيح الجنان' },
-  { id: 'booksearch', label: 'بحث في الكتب' },
+  { id: 'prophet', label: 'السير الشريفة' },
+  { id: 'history', label: 'التاريخ الإسلامي' },
 ];
 
 interface TafsirBookDef {
@@ -118,7 +128,25 @@ function TafsirBioPage({ bio }: { bio: TafsirBio }) {
 
 
 /** Loads one local surah file and shows the ayah text with its tafsir. */
-export function TafsirSurahBody({ edition, surah, active = true }: { edition: string; surah: number; active?: boolean }) {
+function highlightNodes(text: string, query: string): React.ReactNode {
+  const ranges = query.trim() ? getHighlightRanges(text, query) : [];
+  if (!ranges.length) return text;
+  const nodes: React.ReactNode[] = [];
+  let pos = 0;
+  ranges.forEach(([start, end], i) => {
+    if (start > pos) nodes.push(text.slice(pos, start));
+    nodes.push(
+      <mark key={i} className="mafatih-match">
+        {text.slice(start, end)}
+      </mark>,
+    );
+    pos = end;
+  });
+  if (pos < text.length) nodes.push(text.slice(pos));
+  return <>{nodes}</>;
+}
+
+export function TafsirSurahBody({ edition, surah, active = true, highlightTerm = '' }: { edition: string; surah: number; active?: boolean; highlightTerm?: string }) {
   const [data, setData] = useState<TafsirSurah | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -198,7 +226,7 @@ export function TafsirSurahBody({ edition, surah, active = true }: { edition: st
                 </p>
               ))}
               {text ? (
-                <p className="tafsir-ayah-body">{text}</p>
+                <p className="tafsir-ayah-body">{highlightNodes(text ?? '', highlightTerm)}</p>
               ) : (
                 <p className="tafsir-book-status">لا يوجد تفسير لهذه الآية.</p>
               )}
@@ -212,13 +240,18 @@ export function TafsirSurahBody({ edition, surah, active = true }: { edition: st
 
 /** Cached joined tafsir text for one edition, shared across searches. */
 const tafsirTextCache = new Map<string, { surah: number; text: string; normalized: string; map: number[] }[]>();
+export const tafsirIndexCache = new Map<string, any>();
 
 registerBookCacheReset(() => tafsirTextCache.clear());
+registerBookCacheReset(() => tafsirIndexCache.clear());
 
-function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio: TafsirBio; active?: boolean }) {
+function TafsirBookPanel({ edition, bio, title, active = true, onBack }: { edition: string; bio: TafsirBio; title?: string; active?: boolean; onBack?: () => void }) {
   const [openId, setOpenId] = useState<string | null>('bio');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<{ surah: number; snippet: string }[]>([]);
+  const search = useBookSearch();
+  const searchQuery = search.query;
+  const resultIndex = search.resultIndex;
+  const [highlightTerm, setHighlightTerm] = useState('');
+  const [filteredSurahs, setFilteredSurahs] = useState<number[]>([]);
   const [searching, setSearching] = useState(false);
   const [download, setDownload] = useState({
     running: false,
@@ -234,10 +267,48 @@ function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio
   const jump = (value: string) => {
     if (!value) return;
     setOpenId(value);
-    window.requestAnimationFrame(() => {
-      document.getElementById(`tafsir-surah-${edition}-${value}`)?.scrollIntoView({ behavior: 'auto', block: 'start' });
-    });
+    afterRender(() => { document.getElementById(`tafsir-surah-${edition}-${value}`)?.scrollIntoView({ behavior: 'auto', block: 'start' }); });
   };
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`elquraanelkareem:tafsir:open:${edition}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const surah = Number(parsed?.surah);
+        const term = String(parsed?.term ?? '');
+        if (Number.isFinite(surah)) {
+          setOpenId(String(surah));
+          setHighlightTerm(term);
+          search.reset();
+          setFilteredSurahs([]);
+          setSearching(false);
+          afterRender(() => { document.getElementById(`tafsir-surah-${edition}-${surah}`)?.scrollIntoView({ behavior: 'auto', block: 'start' }); });
+        }
+        localStorage.removeItem(`elquraanelkareem:tafsir:open:${edition}`);
+      }
+    } catch (err) {
+      console.warn(err);
+    }
+  }, [edition]);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent).detail as any;
+      if (!detail || detail.type !== 'tafsir') return;
+      if (detail.edition !== edition) return;
+      const surah = Number(detail.surah);
+      if (!Number.isFinite(surah)) return;
+      setOpenId(String(surah));
+      setHighlightTerm(String(detail.term ?? ''));
+      search.reset();
+      setFilteredSurahs([]);
+      setSearching(false);
+      afterRender(() => { document.getElementById(`tafsir-surah-${edition}-${surah}`)?.scrollIntoView({ behavior: 'auto', block: 'start' }); });
+    };
+    window.addEventListener('elquraanelkareem:open-book', handler);
+    return () => window.removeEventListener('elquraanelkareem:open-book', handler);
+  }, [edition]);
 
   const downloadFullBook = async () => {
     setDownload({ running: true, done: 0, total: 115, message: null, error: null });
@@ -263,10 +334,20 @@ function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio
     }
   };
 
+  useEffect(() => { setHighlightTerm(searchQuery.trim().length >= 2 ? searchQuery.trim() : ''); }, [searchQuery]);
+  useEffect(() => {
+    if (filteredSurahs.length > 0) {
+      const first = filteredSurahs[0];
+      setOpenId(String(first));
+      if (searchQuery.trim().length >= 2) setHighlightTerm(searchQuery.trim());
+      afterRender(() => { document.getElementById(`tafsir-surah-${edition}-${first}`)?.scrollIntoView({ behavior: 'auto', block: 'start' }); });
+    }
+  }, [filteredSurahs]);
+
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 2) {
-      setSearchResults([]);
+      setFilteredSurahs([]);
       setSearching(false);
       return;
     }
@@ -274,22 +355,6 @@ function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio
     const controller = new AbortController();
     setSearching(true);
     const nqNorm = normalizeArabic(q);
-    const nq = nqNorm.text;
-
-    const filterTexts = (texts: { surah: number; text: string; normalized: string; map: number[] }[]) => {
-      const results: { surah: number; snippet: string }[] = [];
-      for (const { surah, text, normalized, map } of texts) {
-        const idx = normalized.indexOf(nq);
-        if (idx >= 0) {
-          const startNorm = Math.max(0, idx - 40);
-          const endNorm = Math.min(normalized.length, idx + nq.length + 40);
-          const start = map[startNorm] ?? 0;
-          const end = (map[endNorm - 1] ?? text.length - 1) + 1;
-          results.push({ surah, snippet: text.slice(start, end) });
-        }
-      }
-      return results;
-    };
 
     (async () => {
       try {
@@ -310,7 +375,8 @@ function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio
           tafsirTextCache.set(edition, texts);
         }
         if (cancelled) return;
-        setSearchResults(filterTexts(texts));
+        const matches = texts.filter((t) => t.normalized.includes(nqNorm.text)).map((t) => t.surah);
+        setFilteredSurahs(matches);
       } catch (err) {
         console.warn(err);
         // Ignore.
@@ -326,17 +392,72 @@ function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio
 
   return (
     <>
+      <section className="tafsir-sticky-nav" aria-label="البحث والانتقال في التفسير">
+      <header className="book-page-header">
+        {onBack && (
+          <button
+            type="button"
+            className="book-corner-btn book-back-btn"
+            onClick={onBack}
+            aria-label="رجوع"
+          >
+            <ChevronRightIcon size={18} />
+          </button>
+        )}
+        {title && <h2 className="book-page-title">{title}</h2>}
+        {!(download.message && !download.error && download.done === download.total) && (
+          <button
+            type="button"
+            className="book-corner-btn book-download-btn"
+            disabled={download.running}
+            onClick={downloadFullBook}
+            aria-label="تنزيل الكتاب"
+          >
+            <DownloadIcon size={18} />
+          </button>
+        )}
+      </header>
+      <label className="tafsir-book-jump">
+        <span className="tafsir-jump-label">انتقل إلى:</span>
+        <div className="select-wrap">
+          <select className="surah-select" value={openId ?? ''} onChange={(event) => jump(event.target.value)}>
+            <option value="" disabled>اختر صفحة</option>
+            <option value="bio">{bio.label}</option>
+            {quran.surahs.map((surah) => (
+              <option key={surah.number} value={String(surah.number)}>
+                {surah.number}-{surah.name}
+              </option>
+            ))}
+          </select>
+          </div>
+      </label>
+      <BookSearchRow
+        inputId={`tafsir-search-${edition}`}
+        draft={search.draft}
+        onDraftChange={(value) => { setHighlightTerm(''); search.changeDraft(value); setFilteredSurahs([]); setSearching(false); }}
+        onSearch={() => {
+          const q = search.draft.trim();
+          setHighlightTerm(q.length >= 2 ? q : '');
+          search.startSearch();
+        }}
+        onPrev={() => search.goPrev(filteredSurahs.length, (next) => {
+          const surah = filteredSurahs[next];
+          jump(String(surah));
+          setHighlightTerm(search.query.trim());
+        })}
+        onNext={() => search.goNext(filteredSurahs.length, (next) => {
+          const surah = filteredSurahs[next];
+          jump(String(surah));
+          setHighlightTerm(search.query.trim());
+        })}
+        resultIndex={resultIndex}
+        total={filteredSurahs.length}
+        searching={searching}
+        ariaLabel="بحث في التفسير"
+      />
+      </section>
+      <article className="card misc-card fiqh-card">
       <div className="tafsir-book-download">
-        <button
-          type="button"
-          className="soft-btn"
-          disabled={download.running}
-          onClick={downloadFullBook}
-        >
-          {download.running
-            ? `جارٍ تنزيل الكتاب… ${formatNumber(download.done)} / ${formatNumber(download.total)}`
-            : 'تنزيل الكتاب كاملاً'}
-        </button>
         {download.message && (
           <p className="mafatih-search-hint app-instruction">{download.message}</p>
         )}
@@ -344,66 +465,6 @@ function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio
           <p className="mafatih-search-hint app-instruction">{download.error}</p>
         )}
       </div>
-      <section className="tafsir-sticky-nav" aria-label="البحث والانتقال في التفسير">
-      <label className="tafsir-book-jump">
-        <span className="tafsir-jump-label">انتقل إلى:</span>
-        <select value={openId ?? ''} onChange={(event) => jump(event.target.value)}>
-          <option value="" disabled>اختر صفحة</option>
-          <option value="bio">{bio.label}</option>
-          {quran.surahs.map((surah) => (
-            <option key={surah.number} value={String(surah.number)}>
-              {surah.number}-{surah.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="mafatih-search-box" role="search" aria-label="بحث في التفسير">
-        <label className="mafatih-jump-label" htmlFor={`tafsir-search-${edition}`}>
-          بحث في نصوص التفسير
-        </label>
-        <input
-          id={`tafsir-search-${edition}`}
-          type="search"
-          className="ayah-jump-input mafatih-search-input"
-          placeholder="اكتب كلمة…"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          autoComplete="off"
-        />
-        {searchQuery.trim().length >= 2 && (
-          <div className="mafatih-search-results" aria-live="polite">
-            {searching ? (
-              <p className="mafatih-search-hint app-instruction">جارٍ البحث…</p>
-            ) : searchResults.length === 0 ? (
-              <p className="mafatih-search-hint app-instruction">لا توجد نتائج.</p>
-            ) : (
-              <>
-                <p className="mafatih-search-hint app-instruction">{formatNumber(searchResults.length)} نتيجة</p>
-                <ol className="mafatih-search-list">
-                  {searchResults.map((r) => (
-                    <li key={r.surah}>
-                      <button
-                        type="button"
-                        className="mafatih-search-item"
-                        onClick={() => {
-                          jump(String(r.surah));
-                          setSearchQuery('');
-                        }}
-                      >
-                        <span className="mafatih-search-item-head">
-                          <span className="mafatih-search-title">سورة {quran.surahs[r.surah - 1]?.name}</span>
-                          <span className="mafatih-toc-page">{r.snippet}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      </section>
 
       <div className="fold-stack">
         <Fold
@@ -429,12 +490,13 @@ function TafsirBookPanel({ edition, bio, active = true }: { edition: string; bio
               onToggle={() => toggle(key)}
             >
               <div id={`tafsir-surah-${edition}-${key}`}>
-                {openId === key && <TafsirSurahBody edition={edition} surah={surah.number} active={active} />}
+                {openId === key && <TafsirSurahBody edition={edition} surah={surah.number} active={active} highlightTerm={highlightTerm} />}
               </div>
             </Fold>
           );
         })}
       </div>
+      </article>
     </>
   );
 }
@@ -445,7 +507,7 @@ const TAFSIR_EDITION_OPTIONS = [
   { id: 'jalalayn', edition: 'ar.jalalayn', title: 'الجلالين' },
 ] as const;
 
-function TafsirComparePanel({ active }: { active: boolean }) {
+function TafsirComparePanel({ active, onBack }: { active: boolean; onBack?: () => void }) {
   const [editionA, setEditionA] = useState<string>('mizan');
   const [editionB, setEditionB] = useState<string>('muyassar');
   const [surah, setSurah] = useState<number>(1);
@@ -454,31 +516,45 @@ function TafsirComparePanel({ active }: { active: boolean }) {
   const defB = TAFSIR_EDITION_OPTIONS.find((item) => item.id === editionB) ?? TAFSIR_EDITION_OPTIONS[1];
 
   return (
-    <div className="tafsir-compare">
+    <>
       <section className="tafsir-sticky-nav" aria-label="اختيار التفسيرين">
+      <header className="book-page-header">
+        {onBack && (
+          <button type="button" className="book-corner-btn book-back-btn" onClick={onBack} aria-label="رجوع">
+            <ChevronRightIcon size={18} />
+          </button>
+        )}
+        <h2 className="book-page-title">مقارنة التفسير</h2>
+      </header>
         <label className="tafsir-book-jump">
           <span className="tafsir-jump-label">التفسير الأول:</span>
-          <select value={editionA} onChange={(event) => setEditionA(event.target.value)}>
-            {TAFSIR_EDITION_OPTIONS.map((item) => (
-              <option key={item.id} value={item.id}>{item.title}</option>
-            ))}
-          </select>
+          <div className="select-wrap">
+            <select className="surah-select" value={editionA} onChange={(event) => setEditionA(event.target.value)}>
+              {TAFSIR_EDITION_OPTIONS.map((item) => (
+                <option key={item.id} value={item.id}>{item.title}</option>
+              ))}
+            </select>
+          </div>
         </label>
         <label className="tafsir-book-jump">
           <span className="tafsir-jump-label">التفسير الثاني:</span>
-          <select value={editionB} onChange={(event) => setEditionB(event.target.value)}>
-            {TAFSIR_EDITION_OPTIONS.map((item) => (
-              <option key={item.id} value={item.id}>{item.title}</option>
-            ))}
-          </select>
+          <div className="select-wrap">
+            <select className="surah-select" value={editionB} onChange={(event) => setEditionB(event.target.value)}>
+              {TAFSIR_EDITION_OPTIONS.map((item) => (
+                <option key={item.id} value={item.id}>{item.title}</option>
+              ))}
+            </select>
+          </div>
         </label>
         <label className="tafsir-book-jump">
           <span className="tafsir-jump-label">السورة:</span>
-          <select value={surah} onChange={(event) => setSurah(Number(event.target.value))}>
-            {quran.surahs.map((item) => (
-              <option key={item.number} value={item.number}>{item.number}-{item.name}</option>
-            ))}
-          </select>
+          <div className="select-wrap">
+            <select className="surah-select" value={surah} onChange={(event) => setSurah(Number(event.target.value))}>
+              {quran.surahs.map((item) => (
+                <option key={item.number} value={item.number}>{item.number}-{item.name}</option>
+              ))}
+            </select>
+          </div>
         </label>
       </section>
       <div className="tafsir-compare-grid">
@@ -491,36 +567,446 @@ function TafsirComparePanel({ active }: { active: boolean }) {
           <TafsirSurahBody edition={defB.edition} surah={surah} active={active} />
         </article>
       </div>
-    </div>
+    </>
   );
 }
 
 /** The «المكتبة» page: books and search as tabs. */
+export function makeAllBooksSnippet(text: string, folded: string): string | undefined {
+  const needle = folded.trim();
+  if (needle.length < 2 || !text) return undefined;
+  const norm = normalizeArabic(text);
+  const idx = norm.text.indexOf(needle);
+  if (idx < 0) return undefined;
+  const start = norm.map[Math.max(0, idx - 45)] ?? 0;
+  const end = (norm.map[Math.min(norm.text.length - 1, idx + needle.length + 75)] ?? text.length - 1) + 1;
+  return text.slice(start, end).trim();
+}
+
+
+function HighlightedText({ text, query }: { text: string; query: string }) {
+  const ranges = getHighlightRanges(text, query);
+  if (!ranges.length) return <>{text}</>;
+  const nodes: React.ReactNode[] = [];
+  let pos = 0;
+  ranges.forEach(([start, end], i) => {
+    if (start > pos) nodes.push(text.slice(pos, start));
+    nodes.push(
+      <mark key={i} className="mafatih-match">
+        {text.slice(start, end)}
+      </mark>,
+    );
+    pos = end;
+  });
+  if (pos < text.length) nodes.push(text.slice(pos));
+  return <>{nodes}</>;
+}
+
+export function searchLocalBooks(folded: string): any[] {
+  if (!folded || folded.trim().length < 2) return [];
+  const results: any[] = [];
+  const cap = 8;
+  try {
+    outer: for (const riwayah of (tajweedBookData as any).riwayat ?? []) {
+      for (const chapter of riwayah.chapters ?? []) {
+        const parts: string[] = [chapter.chapter_title];
+        const { content, rules } = chapter;
+        if (typeof content === 'string') parts.push(content);
+        if (Array.isArray(content)) parts.push(...content);
+        if (content && typeof content === 'object' && !Array.isArray(content)) {
+          if (content.opening_modes) parts.push(...content.opening_modes);
+          if (content.notes) parts.push(content.notes);
+        }
+        for (const rule of rules ?? []) {
+          if (rule.rule) parts.push(rule.rule);
+          if (rule.letters) parts.push(Array.isArray(rule.letters) ? rule.letters.join(' ') : rule.letters);
+          if (rule.mnemonic) parts.push(rule.mnemonic);
+          if (rule.definition) parts.push(rule.definition);
+          if (rule.examples) parts.push(...rule.examples);
+        }
+        const text = parts.filter(Boolean).join(' ');
+        if (normalizeArabic(text).text.includes(folded)) {
+          results.push({
+            type: 'tab',
+            tab: 'tajweed',
+            bookTitle: 'أحكام التجويد',
+            title: chapter.chapter_title,
+            snippet: makeAllBooksSnippet(text, folded),
+            chapterNumber: chapter.chapter_number,
+          });
+          if (results.length >= cap) break outer;
+        }
+      }
+      if (results.length >= cap) break;
+    }
+  } catch (err) {
+    console.warn(err);
+  }
+  if (results.length < cap) {
+    try {
+      outer2: for (const marja of (fiqhEncyclopediaData as any).maraji ?? []) {
+        for (const section of marja.sections ?? []) {
+          for (const book of section.books ?? []) {
+            for (const ch of book.chapters ?? []) {
+              const text = [marja.name, section.section_title, book.book_title, ch.chapter_title, ch.ruling_summary].join(' ');
+              if (normalizeArabic(text).text.includes(folded)) {
+                results.push({
+                  type: 'tab',
+                  tab: 'fiqh',
+                  bookTitle: 'الفقه',
+                  title: `${marja.name} — ${ch.chapter_title}`,
+                  snippet: makeAllBooksSnippet(text, folded),
+                  marjaId: marja.id,
+                  sectionNumber: section.section_number,
+                });
+                if (results.length >= cap) break outer2;
+              }
+            }
+            if (results.length >= cap) break;
+          }
+          if (results.length >= cap) break;
+        }
+        if (results.length >= cap) break;
+      }
+    } catch (err) {
+      console.warn(err);
+    }
+  }
+  if (results.length < cap) {
+    // Prophet (السيرة النبوية)
+    outerP: for (let i = 0; i < (PROPHET_BIO?.stages?.length ?? 0); i++) {
+      const stage = PROPHET_BIO.stages[i];
+      const text = [stage.title, ...(stage.points ?? []).map((pt: any) => `${pt.lead} ${pt.text}`)].join(' ');
+      if (normalizeArabic(text).text.includes(folded)) {
+        results.push({
+          type: 'tab',
+          tab: 'prophet',
+          bookTitle: 'السيرة النبوية',
+          title: stage.title,
+          snippet: makeAllBooksSnippet(text, folded),
+          stageIndex: i,
+        });
+        if (results.length >= cap) break outerP;
+      }
+    }
+  }
+  if (results.length < cap) {
+    // History (التاريخ الإسلامي)
+    outerH: for (const stage of (islamicHistoryData as any)?.stages ?? []) {
+      const text = [
+        stage.stage_title,
+        ...(stage.sections ?? []).flatMap((sec: any) => [
+          sec.section_title,
+          ...(sec.items ?? []).flatMap((it: any) => [it.heading, it.details]),
+        ]),
+      ].join(' ');
+      if (normalizeArabic(text).text.includes(folded)) {
+        results.push({
+          type: 'tab',
+          tab: 'history',
+          bookTitle: 'التاريخ الإسلامي',
+          title: stage.stage_title,
+          snippet: makeAllBooksSnippet(text, folded),
+          stageNumber: stage.stage_number,
+        });
+        if (results.length >= cap) break outerH;
+      }
+    }
+  }
+
+  return results;
+}
+
 export function TafsirSection({
   active,
-  onOpenAyah,
+  inBookSearchLimit = 60,
+  allBooksSearchLimit = 20,
+  perBookSearchLimit = 10,
 }: {
   active: boolean;
-  onOpenAyah: (surah: number, ayah: number) => void;
+  inBookSearchLimit?: number | null;
+  allBooksSearchLimit?: number | null;
+  perBookSearchLimit?: number | null;
 }) {
-  const [activeTab, setActiveTab] = useState<TafsirTab>('mizan');
+  const [activeTab, setActiveTab] = useState<TafsirTab | null>(null);
+  const [allQuery, setAllQuery] = useState('');
+  useEffect(() => {
+    if (activeTab !== null) {
+      setAllResults([]);
+      setAllLoading(false);
+    }
+  }, [activeTab]);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [allResults, setAllResults] = useState<any[]>([]);
+  const [allLoading, setAllLoading] = useState(false);
 
   const switchTab = useCallback((tab: TafsirTab) => {
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
+  const goHome = useCallback(() => {
+    setActiveTab(null);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(allQuery), 300);
+    return () => clearTimeout(timer);
+  }, [allQuery]);
+
+  useEffect(() => {
+    const q = debouncedQuery.trim();
+    if (q.length < 2) {
+      setAllResults([]);
+      setAllLoading(false);
+      return;
+    }
+    const folded = normalizeArabic(q).text.trim();
+    if (folded.length < 2) {
+      setAllResults([]);
+      setAllLoading(false);
+      return;
+    }
+    let cancelled = false;
+    const controller = new AbortController();
+    setAllLoading(true);
+
+    const run = async () => {
+      const tafsirResults = (
+        await Promise.all(
+          TAFSIR_EDITIONS.map(async (edition) => {
+            try {
+              let index = tafsirIndexCache.get(edition.id);
+              if (!index) {
+                index = await fetchTafsirIndex(edition.id, controller.signal);
+                if (index) tafsirIndexCache.set(edition.id, index);
+              }
+              if (!index) return [];
+              const out: any[] = [];
+              for (const row of index ?? []) {
+                if (!normalizeArabic(row.text ?? '').text.includes(folded)) continue;
+                out.push({
+                  type: 'tafsir',
+                  bookTitle: edition.label,
+                  title: `سورة ${row?.surah ?? ''}`,
+                  snippet: makeAllBooksSnippet(row.text ?? '', folded),
+                  surah: row.surah,
+                  edition: edition.id,
+                });
+                if (out.length >= 6) break;
+              }
+              return out;
+            } catch (err) {
+              if ((err as { name?: string })?.name === 'AbortError') return [];
+              return [];
+            }
+          }),
+        )
+      ).flat();
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (cancelled) return;
+
+      const mafatihRaw = await searchMafatihBooks(q, allBooksSearchLimit, perBookSearchLimit).catch(() => []);
+      const mafatihResults = (mafatihRaw ?? []).map((hit: any) => ({
+        type: 'mafatih',
+        source: hit?.source ?? 'mafatih',
+        bookTitle: hit?.bookTitle ?? '',
+        title: hit?.title ?? '',
+        snippet: hit?.snippet,
+        page: hit?.page,
+        paragraphIndex: hit?.paragraphIndex,
+        kindLabel: hit?.kind === 'title' ? 'عنوان' : 'نص',
+      }));
+
+      const localResults = searchLocalBooks(folded);
+
+      if (cancelled) return;
+      const combined = [...localResults, ...tafsirResults, ...mafatihResults];
+      const seen = new Set<string>();
+      const deduped = combined.filter((item) => {
+        const key = `${item.type}|${item.bookTitle}|${item.title}|${item.snippet ?? ''}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(0, 30);
+
+      setAllResults(deduped);
+      setAllLoading(false);
+    };
+
+    run().catch(() => {
+      if (!cancelled) setAllLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [debouncedQuery]);
+
+  const openAllResult = useCallback((result: any) => {
+    if (!result) return;
+    const term = allQuery.trim();
+    if (result.type === 'mafatih') {
+      try {
+        localStorage.setItem(
+          `elquraanelkareem:mafatih:open:${result.source}`,
+          JSON.stringify({ page: result.page, term: allQuery.trim(), paragraphIndex: result.paragraphIndex }),
+        );
+      } catch (err) {
+        console.warn(err);
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('elquraanelkareem:open-book', { detail: { type: 'mafatih', source: result.source, page: result.page, term, paragraphIndex: result.paragraphIndex } }));
+      } catch (err) { console.warn(err); }
+      switchTab(result.source === 'nahj' ? 'nahj' : 'mafatih');
+      return;
+    }
+    if (result.type === 'tafsir') {
+      const label = result.bookTitle ?? '';
+      const edition = result.edition ?? (label.includes('الميزان') ? 'mizan' : label.includes('الميسر') ? 'muyassar' : 'jalalayn');
+      try {
+        localStorage.setItem(`elquraanelkareem:tafsir:open:${edition}`, JSON.stringify({ surah: result.surah, term: allQuery.trim() }));
+      } catch (err) {
+        console.warn(err);
+      }
+      if (label.includes('الميزان')) switchTab('mizan');
+      else if (label.includes('الميسر')) switchTab('muyassar');
+      else if (label.includes('الجلالين')) switchTab('jalalayn');
+      else switchTab(edition as any);
+      try {
+        window.dispatchEvent(new CustomEvent('elquraanelkareem:open-book', { detail: { type: 'tafsir', edition, surah: result.surah, term } }));
+      } catch (err) { console.warn(err); }
+      return;
+    }
+    if (result.tab === 'prophet') {
+      try {
+        localStorage.setItem('elquraanelkareem:prophet:open', JSON.stringify({ stageIndex: result.stageIndex, term }));
+      } catch (err) { console.warn(err); }
+      try {
+        window.dispatchEvent(new CustomEvent('elquraanelkareem:open-book', { detail: { type: 'tab', tab: 'prophet', stageIndex: result.stageIndex, term } }));
+      } catch (err) { console.warn(err); }
+      switchTab('prophet');
+      return;
+    }
+    if (result.tab === 'history') {
+      try {
+        localStorage.setItem('elquraanelkareem:history:open', JSON.stringify({ stageNumber: result.stageNumber, term }));
+      } catch (err) { console.warn(err); }
+      try {
+        window.dispatchEvent(new CustomEvent('elquraanelkareem:open-book', { detail: { type: 'tab', tab: 'history', stageNumber: result.stageNumber, term } }));
+      } catch (err) { console.warn(err); }
+      switchTab('history');
+      return;
+    }
+    if (result.tab === 'tajweed') {
+      try {
+        localStorage.setItem('elquraanelkareem:tajweed:open', JSON.stringify({ chapterNumber: result.chapterNumber, term: allQuery.trim() }));
+      } catch (err) {
+        console.warn(err);
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('elquraanelkareem:open-book', { detail: { type: 'tab', tab: 'tajweed', chapterNumber: result.chapterNumber, term } }));
+      } catch (err) { console.warn(err); }
+      switchTab('tajweed');
+      return;
+    }
+    if (result.tab === 'fiqh') {
+      try {
+        localStorage.setItem('elquraanelkareem:fiqh:open', JSON.stringify({ marjaId: result.marjaId, sectionNumber: result.sectionNumber, term: allQuery.trim() }));
+      } catch (err) {
+        console.warn(err);
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('elquraanelkareem:open-book', { detail: { type: 'tab', tab: 'fiqh', marjaId: result.marjaId, sectionNumber: result.sectionNumber, term } }));
+      } catch (err) { console.warn(err); }
+      switchTab('fiqh');
+      return;
+    }
+    if (result.tab) {
+      switchTab(result.tab);
+    }
+  }, [allQuery, switchTab]);
+
   return (
     <section className="section misc-section tafsir-section" id="tafsir" hidden={!active} aria-label="المكتبة">
       <h1 className="sr-only">المكتبة</h1>
-      <SectionTabs
-        id="tafsir"
-        label="أقسام المكتبة"
-        tabs={TAFSIR_TABS}
-        active={activeTab}
-        onChange={switchTab}
-      />
-
+      {activeTab === null ? (
+        <>
+        <div className="library-home-grid">
+          {TAFSIR_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className="library-home-btn"
+              onClick={() => switchTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <section className="card misc-card" aria-label="بحث في جميع الكتب" style={{ marginTop: '16px' }}>
+          <div className="mafatih-search-box" role="search">
+            <label className="mafatih-jump-label" htmlFor="all-books-search-input">
+              ابحث في جميع كتب المكتبة
+            </label>
+            <input
+              id="all-books-search-input"
+              type="search"
+              className="ayah-jump-input mafatih-search-input"
+              placeholder="اكتب كلمة أو أكثر…"
+              value={allQuery}
+              onChange={(event) => setAllQuery(event.target.value)}
+              autoComplete="off"
+            />
+            {allQuery.trim().length === 1 && (
+              <p className="mafatih-search-hint app-instruction">اكتب حرفين على الأقل للبحث.</p>
+            )}
+            {allQuery.trim().length >= 2 && (
+              <div className="mafatih-search-results" aria-live="polite">
+                {allLoading ? (
+                  <p className="mafatih-search-hint app-instruction">جارٍ البحث…</p>
+                ) : allResults.length === 0 ? (
+                  <p className="mafatih-search-hint app-instruction">لا توجد نتائج مطابقة.</p>
+                ) : (
+                  <>
+                    <p className="mafatih-search-hint app-instruction">
+                      {formatNumber(allResults.length)} نتيجة
+                    </p>
+                    <ol className="mafatih-search-list">
+                      {(allResults ?? []).filter(Boolean).map((result, i) => (
+                        <li key={i}>
+                          <button
+                            type="button"
+                            className="mafatih-search-item"
+                            onClick={() => openAllResult(result)}
+                            aria-label={`فتح ${result?.bookTitle ?? ''}`}
+                          >
+                            <span className="mafatih-search-item-head">
+                              <span className="mafatih-search-kind">{result?.bookTitle ?? ''}</span>
+                              {result.type === 'mafatih' && (
+                                <span className="mafatih-search-kind">{result.kindLabel}</span>
+                              )}
+                              <span className="mafatih-search-title"><HighlightedText text={result?.title ?? ''} query={allQuery} /></span>
+                            </span>
+                            {result?.snippet && (
+                              <span className="mafatih-search-snippet"><HighlightedText text={result.snippet} query={allQuery} /></span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+        </>
+      ) : (
+        <>
       {(['mizan', 'muyassar', 'jalalayn'] as const).map((book) => {
         const def = TAFSIR_BOOKS[book];
         if (activeTab !== book) return null;
@@ -532,12 +1018,7 @@ export function TafsirSection({
             role="tabpanel"
             aria-labelledby={`tafsir-tab-${book}`}
           >
-            <header className="misc-head">
-              <h2 id={`misc-tafsir-${def.edition}-title`}>{def.title}</h2>
-            </header>
-            <article className="card misc-card fiqh-card" aria-labelledby={`misc-tafsir-${def.edition}-title`}>
-              <TafsirBookPanel edition={def.edition} bio={def.bio} active={active} />
-            </article>
+            <TafsirBookPanel edition={def.edition} bio={def.bio} title={def.title} active={active} onBack={goHome} />
           </section>
         );
       })}
@@ -549,11 +1030,8 @@ export function TafsirSection({
           role="tabpanel"
           aria-labelledby="tafsir-tab-compare"
         >
-          <header className="misc-head">
-            <h2>مقارنة التفسير</h2>
-          </header>
           <article className="card misc-card fiqh-card">
-            <TafsirComparePanel active={active} />
+            <TafsirComparePanel active={active} onBack={goHome} />
           </article>
         </section>
       )}
@@ -565,10 +1043,7 @@ export function TafsirSection({
           role="tabpanel"
           aria-labelledby="tafsir-tab-tajweed"
         >
-          <header className="misc-head">
-            <h2>أحكام التجويد</h2>
-          </header>
-          <TajweedPanel />
+          <TajweedPanel title="أحكام التجويد" onBack={goHome} />
         </section>
       )}
 
@@ -579,12 +1054,7 @@ export function TafsirSection({
           role="tabpanel"
           aria-labelledby="tafsir-tab-fiqh"
         >
-          <header className="misc-head">
-            <h2>الفقه</h2>
-          </header>
-          <article className="card misc-card fiqh-card">
-            <FiqhPanel />
-          </article>
+          <FiqhPanel title="الفقه" onBack={goHome} />
         </section>
       )}
 
@@ -595,10 +1065,7 @@ export function TafsirSection({
           role="tabpanel"
           aria-labelledby="tafsir-tab-nahj"
         >
-          <header className="misc-head">
-            <h2>نهج البلاغة</h2>
-          </header>
-          <MafatihBook active={active && activeTab === 'nahj'} source="nahj" />
+          <MafatihBook active={active && activeTab === 'nahj'} source="nahj" title="نهج البلاغة" onBack={goHome} searchLimit={inBookSearchLimit} />
         </section>
       )}
 
@@ -609,25 +1076,33 @@ export function TafsirSection({
           role="tabpanel"
           aria-labelledby="tafsir-tab-mafatih"
         >
-          <header className="misc-head">
-            <h2>مفاتيح الجنان</h2>
-          </header>
-          <MafatihBook active={active && activeTab === 'mafatih'} />
+          <MafatihBook active={active && activeTab === 'mafatih'} title="مفاتيح الجنان" onBack={goHome} searchLimit={inBookSearchLimit} />
         </section>
       )}
 
-      {activeTab === 'booksearch' && (
+
+      {activeTab === 'prophet' && (
         <section
           className="misc-block"
-          id="tafsir-panel-booksearch"
+          id="tafsir-panel-prophet"
           role="tabpanel"
-          aria-labelledby="tafsir-tab-booksearch"
+          aria-labelledby="tafsir-tab-prophet"
         >
-          <header className="misc-head">
-            <h2>بحث في الكتب</h2>
-          </header>
-          <BookSearchPanel onOpenSource={switchTab} onOpenAyah={onOpenAyah} />
+          <ProphetPanel title="السير الشريفة" onBack={goHome} />
         </section>
+      )}
+
+      {activeTab === 'history' && (
+        <section
+          className="misc-block"
+          id="tafsir-panel-history"
+          role="tabpanel"
+          aria-labelledby="tafsir-tab-history"
+        >
+          <HistoryPanel title="التاريخ الإسلامي" onBack={goHome} />
+        </section>
+      )}
+        </>
       )}
     </section>
   );

@@ -20,10 +20,8 @@ import { fetchWords, type WordInfo } from '../lib/wordData';
 import { highlightMatches } from '../lib/highlight';
 import { SurahStepper } from '../components/SurahStepper';
 import {
-  BookmarkIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CloseIcon,
   PlayIcon,
   ShareIcon,
 } from '../components/Icons';
@@ -290,14 +288,13 @@ export function ReadSection({
   const specialDef = specialPage
     ? SPECIAL_READER_PAGES.find((page) => page.id === specialPage) ?? null
     : null;
-  const [showBookmarks, setShowBookmarks] = useState(false);
-  const [showHifz, setShowHifz] = useState(false);
-  const [showStatsPage, setShowStatsPage] = useState(false);
+  const [showWorks, setShowWorks] = useState(false);
+  const [worksTab, setWorksTab] = useState<'hifz' | 'bookmarks' | 'stats'>('hifz');
   const [hifzItems, setHifzItems] = useState<HifzItem[]>(() => loadHifz());
   useEffect(() => {
     const handler = () => setHifzItems(loadHifz());
-    window.addEventListener('sakina:hifz-changed', handler);
-    return () => window.removeEventListener('sakina:hifz-changed', handler);
+    window.addEventListener('elquraanelkareem:hifz-changed', handler);
+    return () => window.removeEventListener('elquraanelkareem:hifz-changed', handler);
   }, []);
 
   const toggleHifz = (surahNum: number, ayahNum: number) => {
@@ -312,7 +309,7 @@ export function ReadSection({
   const [hideText, setHideText] = useState(false);
   const [tajweedEnabled, setTajweedEnabled] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('sakina:tajweed') === '1';
+      return localStorage.getItem('elquraanelkareem:tajweed') === '1';
     } catch (err) {
       console.warn(err);
       return false;
@@ -321,14 +318,14 @@ export function ReadSection({
   useEffect(() => {
     const handler = () => {
       try {
-        setTajweedEnabled(localStorage.getItem('sakina:tajweed') === '1');
+        setTajweedEnabled(localStorage.getItem('elquraanelkareem:tajweed') === '1');
       } catch (err) {
         console.warn(err);
         setTajweedEnabled(false);
       }
     };
-    window.addEventListener('sakina:tajweed-changed', handler);
-    return () => window.removeEventListener('sakina:tajweed-changed', handler);
+    window.addEventListener('elquraanelkareem:tajweed-changed', handler);
+    return () => window.removeEventListener('elquraanelkareem:tajweed-changed', handler);
   }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const [infoAyah, setInfoAyah] = useState<{ surah: number; ayah: number } | null>(null);
@@ -747,62 +744,81 @@ export function ReadSection({
 
 
 
-  if (showHifz) {
+  if (showWorks) {
     return (
       <section
         className="section read-section"
         id="read"
         hidden={!active}
-        aria-label="مراجعات الحفظ"
+        aria-label="الأعمال"
       >
-        <HifzPage
-          hifz={hifzItems}
-          surahs={surahs}
-          onOpenAyah={(surah, ayah) => {
-            setShowHifz(false);
-            onOpenAyah(surah, ayah);
-          }}
-          onToggleHifz={toggleHifz}
-          onBack={() => setShowHifz(false)}
-        />
-      </section>
-    );
-  }
-
-  if (showBookmarks) {
-    return (
-      <section
-        className="section read-section"
-        id="read"
-        hidden={!active}
-        aria-label="المحفوظات"
-      >
-        <BookmarksPage
-          bookmarks={bookmarks}
-          surahs={surahs}
-          onOpenAyah={(surah, ayah) => {
-            setShowBookmarks(false);
-            onOpenAyah(surah, ayah);
-          }}
-          onToggleBookmark={onToggleBookmark}
-          onBack={() => setShowBookmarks(false)}
-        />
-      </section>
-    );
-  }
-
-  if (showStatsPage) {
-    return (
-      <section
-        className="section read-section"
-        id="read"
-        hidden={!active}
-        aria-label="إحصاءات القراءة"
-      >
-        <ReadingStatsPage
-          khatmStreak={khatmStreak}
-          onBack={() => setShowStatsPage(false)}
-        />
+        <div className="works-tabs" role="tablist" aria-label="الأعمال" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              role="tab"
+              className={`mode-btn${worksTab === 'hifz' ? ' is-active' : ''}`}
+              onClick={() => setWorksTab('hifz')}
+            >
+              المراجعات
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={`mode-btn${worksTab === 'bookmarks' ? ' is-active' : ''}`}
+              onClick={() => setWorksTab('bookmarks')}
+            >
+              المحفوظات
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={`mode-btn${worksTab === 'stats' ? ' is-active' : ''}`}
+              onClick={() => setWorksTab('stats')}
+            >
+              إحصاءات
+            </button>
+          </div>
+          <button
+            type="button"
+            className="mode-btn"
+            onClick={() => setShowWorks(false)}
+            aria-label="رجوع"
+            title="رجوع"
+          >
+            <ChevronRightIcon size={18} />
+          </button>
+        </div>
+        {worksTab === 'hifz' && (
+          <HifzPage
+            hifz={hifzItems ?? []}
+            surahs={surahs ?? []}
+            onOpenAyah={(surah, ayah) => {
+              setShowWorks(false);
+              onOpenAyah(surah, ayah);
+            }}
+            onToggleHifz={toggleHifz}
+            onBack={() => setShowWorks(false)}
+          />
+        )}
+        {worksTab === 'bookmarks' && (
+          <BookmarksPage
+            bookmarks={bookmarks ?? []}
+            surahs={surahs ?? []}
+            onOpenAyah={(surah, ayah) => {
+              setShowWorks(false);
+              onOpenAyah(surah, ayah);
+            }}
+            onToggleBookmark={onToggleBookmark}
+            onBack={() => setShowWorks(false)}
+          />
+        )}
+        {worksTab === 'stats' && (
+          <ReadingStatsPage
+            khatmStreak={khatmStreak ?? 0}
+            onBack={() => setShowWorks(false)}
+          />
+        )}
       </section>
     );
   }
@@ -840,14 +856,6 @@ export function ReadSection({
             <div className="meta-actions">
               <button
                 type="button"
-                className="mode-btn"
-                onClick={() => setShowStatsPage(true)}
-                title="إحصاءات القراءة"
-              >
-                إحصاءات
-              </button>
-              <button
-                type="button"
                 className={`mode-btn${wordMode ? ' is-active' : ''}`}
                 onClick={() => setWordMode((v) => !v)}
                 aria-pressed={wordMode}
@@ -857,42 +865,23 @@ export function ReadSection({
               </button>
               <button
                 type="button"
+                className="mode-btn"
+                onClick={() => {
+                  setWorksTab('hifz');
+                  setShowWorks(true);
+                }}
+                title="الأعمال"
+              >
+                الأعمال
+              </button>
+              <button
+                type="button"
                 className={`mode-btn${hideText ? ' is-active' : ''}`}
                 onClick={() => setHideText((v) => !v)}
                 aria-pressed={hideText}
                 title="إخفاء نص الآية (للحفظ)"
               >
                 إخفاء
-              </button>
-              <button
-                type="button"
-                className={`mode-btn${showHifz ? ' is-active' : ''}`}
-                onClick={() => setShowHifz((open) => {
-                  const next = !open;
-                  if (next) setShowBookmarks(false);
-                  return next;
-                })}
-                aria-expanded={showHifz}
-                aria-controls="hifz-page"
-                title="مراجعات الحفظ"
-              >
-                المراجعات
-                {hifzItems.length > 0 && <span className="count-pill">{formatNumber(hifzItems.length)}</span>}
-              </button>
-              <button
-                type="button"
-                className={`mode-btn${showBookmarks ? ' is-active' : ''}`}
-                onClick={() => setShowBookmarks((open) => {
-                  const next = !open;
-                  if (next) setShowHifz(false);
-                  return next;
-                })}
-                aria-expanded={showBookmarks}
-                aria-controls="bookmarks-page"
-                title="الآيات المحفوظة"
-              >
-                المحفوظات
-                {bookmarks.length > 0 && <span className="count-pill">{formatNumber(bookmarks.length)}</span>}
               </button>
             </div>
           </div>
@@ -1109,7 +1098,7 @@ export function ReadSection({
               <label htmlFor="play-reciter-select" className="sr-only">اختر القارئ</label>
               <select
                 id="play-reciter-select"
-                className="meta-reciter-select"
+                className="meta-reciter-select surah-select"
                 value={playReciterId}
                 onChange={(event) => {
                   setPlayReciterId(event.target.value);
@@ -1139,7 +1128,7 @@ export function ReadSection({
               <label htmlFor="play-riwayah-select" className="sr-only">اختر الرواية</label>
               <select
                 id="play-riwayah-select"
-                className="meta-reciter-select"
+                className="meta-reciter-select surah-select"
                 value={playRiwayahId}
                 onChange={(event) => setPlayRiwayahId(event.target.value)}
               >
@@ -1255,62 +1244,6 @@ export function ReadSection({
 
       {infoAyah && (
         <AyahInfoModal surah={infoAyah.surah} ayah={infoAyah.ayah} onClose={() => setInfoAyah(null)} />
-      )}
-
-      {showBookmarks && (
-        <div className="read-confirm-overlay" onClick={() => setShowBookmarks(false)}>
-          <div
-            id="bookmarks-page"
-            className="read-confirm-card"
-            onClick={(event) => event.stopPropagation()}
-            style={{ maxWidth: 560, textAlign: 'right' }}
-          >
-            <h3 className="ayah-info-title">
-              <BookmarkIcon size={18} filled /> الآيات المحفوظة{' '}
-              <span className="count-pill">{formatNumber(bookmarks.length)}</span>
-            </h3>
-            {bookmarks.length === 0 ? (
-              <p className="app-instruction">لا توجد آيات محفوظة بعد.</p>
-            ) : (
-              <ul className="bookmark-list" id="bookmarks-list">
-                {bookmarks.map((ref) => {
-                  const savedSurah = surahs[ref.surah - 1];
-                  const savedAyah = savedSurah.ayahs[ref.ayah - 1];
-                  return (
-                    <li key={`${ref.surah}:${ref.ayah}`} className="bookmark-row">
-                      <button
-                        type="button"
-                        className="bookmark-open"
-                        onClick={() => {
-                          setShowBookmarks(false);
-                          onOpenAyah(ref.surah, ref.ayah);
-                        }}
-                      >
-                        <span className="bookmark-ref">
-                          سورة {savedSurah.name} · الآية {formatNumber(ref.ayah)}
-                        </span>
-                        <span className="bookmark-snippet">{savedAyah.text}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="bookmark-remove"
-                        onClick={() => onToggleBookmark(ref.surah, ref.ayah)}
-                        aria-label={`إزالة الآية ${toArabicDigits(ref.ayah)} من سورة ${savedSurah.name} من الآيات المحفوظة`}
-                      >
-                        <CloseIcon size={16} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <div className="read-confirm-actions read-confirm-actions-left">
-              <button type="button" className="mode-btn" onClick={() => setShowBookmarks(false)}>
-                إغلاق
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {notice && (

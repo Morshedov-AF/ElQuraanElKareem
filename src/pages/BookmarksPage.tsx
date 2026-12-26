@@ -20,6 +20,7 @@ export function BookmarksPage({
   onToggleBookmark,
   onBack,
 }: BookmarksPageProps) {
+  void onBack;
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -38,9 +39,6 @@ export function BookmarksPage({
   return (
     <section className="bookmarks-page" id="bookmarks-page" aria-label="الآيات المحفوظة">
       <div className="bookmarks-page-head">
-        <button type="button" className="mode-btn" onClick={onBack} aria-label="العودة إلى القرآن">
-          العودة إلى القرآن
-        </button>
         <h2 className="ayah-info-title">
           <BookmarkIcon size={18} filled /> الآيات المحفوظة{' '}
           <span className="count-pill">{formatNumber(bookmarks.length)}</span>

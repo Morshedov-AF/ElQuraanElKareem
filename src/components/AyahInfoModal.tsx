@@ -202,15 +202,18 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
         <h3 className="ayah-info-title">سورة({surah}) - آية({ayah})</h3>
         <label className="info-tafsir-select">
           <span>الترجمة:</span>
-          <select value={translationEdition} onChange={(e) => changeTranslation(e.target.value)}>
-            {TRANSLATION_EDITIONS.map((item) => (
-              <option key={item.id} value={item.id}>{item.label}</option>
-            ))}
-          </select>
+          <div className="select-wrap">
+            <select className="surah-select" value={translationEdition} onChange={(e) => changeTranslation(e.target.value)}>
+              {TRANSLATION_EDITIONS.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}</option>
+              ))}
+            </select>
+          </div>
         </label>
         <label className="info-tafsir-select">
           <span>مصدر التفسير:</span>
-          <select value={edition} onChange={(e) => changeEdition(e.target.value)}>
+          <div className="select-wrap">
+            <select className="surah-select" value={edition} onChange={(e) => changeEdition(e.target.value)}>
             <optgroup label="تفاسير السنة">
               {GENERAL_EDITIONS.map((item) => (
                 <option key={item.id} value={item.id}>{item.label}</option>
@@ -223,7 +226,8 @@ export function AyahInfoModal({ surah, ayah, onClose }: Props) {
                 </option>
               ))}
             </optgroup>
-          </select>
+            </select>
+          </div>
         </label>
         {loading && <p>جارٍ التحميل…</p>}
         {!loading && (

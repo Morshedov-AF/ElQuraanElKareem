@@ -25,7 +25,7 @@ export default defineConfig({
           if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) return 'react-vendor';
           if (id.includes('src/lib/corpus')) return 'corpus';
           if (id.includes('src/sections/TafsirSection')) return 'tafsir';
-          if (id.includes('src/sections/MiscSection')) return 'misc';
+          if (id.includes('src/sections/BookPanels')) return 'bookpanels';
           if (id.includes('src/sections/PrayerSection')) return 'prayer';
           return undefined;
         },

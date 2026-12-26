@@ -33,7 +33,7 @@ export function QiblaPage() {
         setBearing(qiblaBearing(latitude, longitude));
         setPermission('granted');
         try {
-          localStorage.setItem('sakina:qibla:last', JSON.stringify({ lat: latitude, lon: longitude }));
+          localStorage.setItem('elquraanelkareem:qibla:last', JSON.stringify({ lat: latitude, lon: longitude }));
         } catch (err) {
           console.warn(err);
           // Ignore storage failures.
@@ -42,7 +42,7 @@ export function QiblaPage() {
       () => {
         // Fall back to the last known location so the page works offline.
         try {
-          const raw = localStorage.getItem('sakina:qibla:last');
+          const raw = localStorage.getItem('elquraanelkareem:qibla:last');
           if (raw) {
             const cached = JSON.parse(raw);
             if (cached && typeof cached.lat === 'number' && typeof cached.lon === 'number') {

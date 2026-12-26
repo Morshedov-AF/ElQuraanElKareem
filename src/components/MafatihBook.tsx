@@ -1,5 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { afterRender } from '../lib/scroll';
 import { formatNumber } from '../lib/arabic';
+import { DownloadIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from '../components/Icons';
 import { describeBookError } from '../lib/remoteBooks';
 import {
   buildMafatihIndex,
@@ -21,20 +23,32 @@ function clampPage(value: number, book: MafatihBookData): number {
 export function MafatihBook({
   active,
   source = 'mafatih',
+  title,
+  onBack,
+  searchLimit = 60,
 }: {
   active: boolean;
   source?: MafatihBookSource;
+  title?: string;
+  onBack?: () => void;
+  searchLimit?: number | null;
 }) {
   const [book, setBook] = useState<MafatihBookData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<number | null>(null);
   const [pageInput, setPageInput] = useState('');
-  const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState('');
+  const [query, setQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
+  const [searchKind, setSearchKind] = useState<'all' | 'title' | 'text'>('all');
+  const [resultIndex, setResultIndex] = useState(0);
+  const deferredQuery = useDeferredValue(appliedQuery);
+  const prevQueryRef = useRef('');
+  const pendingAutoOpenRef = useRef('');
   const [bookmarks, setBookmarks] = useState<number[]>(() => {
     try {
-      const raw = localStorage.getItem(`sakina:mafatih:bookmarks:${source}`);
+      const raw = localStorage.getItem(`elquraanelkareem:mafatih:bookmarks:${source}`);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed.filter((n) => Number.isInteger(n)) : [];
     } catch (err) {
@@ -44,7 +58,7 @@ export function MafatihBook({
   });
   const [notes, setNotes] = useState<Record<string, string>>(() => {
     try {
-      const raw = localStorage.getItem(`sakina:mafatih:notes:${source}`);
+      const raw = localStorage.getItem(`elquraanelkareem:mafatih:notes:${source}`);
       const parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch (err) {
@@ -53,15 +67,15 @@ export function MafatihBook({
     }
   });
   const [fontSize, setFontSize] = useState<number>(() => {
-    const raw = localStorage.getItem(`sakina:mafatih:font-size:${source}`);
+    const raw = localStorage.getItem(`elquraanelkareem:mafatih:font-size:${source}`);
     const value = Number(raw);
     return Number.isFinite(value) && value >= 0 && value <= 3 ? value : 1;
   });
-  const [searchKind, setSearchKind] = useState<'all' | 'title' | 'text'>('all');
   const [downloading, setDownloading] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
-  const deferredQuery = useDeferredValue(query);
   const topRef = useRef<HTMLDivElement>(null);
+
   const quickNavRef = useRef<HTMLElement>(null);
   const restoredRef = useRef(false);
 
@@ -71,7 +85,9 @@ export function MafatihBook({
     setError(null);
     fetchMafatihBook(source)
       .then((data) => {
-        if (!cancelled) setBook(data);
+        if (!cancelled) {
+          setBook(data);
+        }
       })
       .catch((err) => {
         if (cancelled || (err as { name?: string })?.name === 'AbortError') return;
@@ -85,9 +101,49 @@ export function MafatihBook({
 
   const index = useMemo(() => (book ? buildMafatihIndex(book.toc) : []), [book]);
 
+  const results = useMemo(
+    () => (book && deferredQuery.trim().length >= 2 ? searchMafatihBook(book, index, deferredQuery, searchLimit) : []),
+         [book, index, deferredQuery, searchLimit],
+  );
+  const visibleResults = useMemo(
+    () => (searchKind === 'all' ? results : results.filter((result) => result.kind === searchKind)),
+    [results, searchKind],
+  );
+  const safeResultIndex = visibleResults.length === 0 ? 0 : Math.min(resultIndex, visibleResults.length - 1);
+
+  useEffect(() => {
+    const prev = prevQueryRef.current.trim();
+    const curr = appliedQuery.trim();
+    if (curr.length < 2) {
+      pendingAutoOpenRef.current = '';
+      prevQueryRef.current = appliedQuery;
+      return;
+    }
+    if (prev.length < 2) {
+      pendingAutoOpenRef.current = curr;
+    } else {
+      setResultIndex(0);
+    }
+    prevQueryRef.current = appliedQuery;
+  }, [appliedQuery]);
+
+  useEffect(() => {
+    if (!pendingAutoOpenRef.current) return;
+    if (deferredQuery.trim() !== pendingAutoOpenRef.current) return;
+    if (visibleResults.length === 0) return;
+    pendingAutoOpenRef.current = '';
+    setResultIndex(0);
+    setHighlight(deferredQuery.trim());
+    goToPage(visibleResults[0].page);
+  }, [deferredQuery, visibleResults]);
+
+  useEffect(() => {
+    setResultIndex(0);
+  }, [searchKind]);
+
   useEffect(() => {
     try {
-      localStorage.setItem(`sakina:mafatih:bookmarks:${source}`, JSON.stringify(bookmarks));
+      localStorage.setItem(`elquraanelkareem:mafatih:bookmarks:${source}`, JSON.stringify(bookmarks));
     } catch (err) {
       console.warn(err);
       // Ignore storage failures.
@@ -96,7 +152,7 @@ export function MafatihBook({
 
   useEffect(() => {
     try {
-      localStorage.setItem(`sakina:mafatih:notes:${source}`, JSON.stringify(notes));
+      localStorage.setItem(`elquraanelkareem:mafatih:notes:${source}`, JSON.stringify(notes));
     } catch (err) {
       console.warn(err);
       // Ignore storage failures.
@@ -105,7 +161,7 @@ export function MafatihBook({
 
   useEffect(() => {
     try {
-      localStorage.setItem(`sakina:mafatih:font-size:${source}`, String(fontSize));
+      localStorage.setItem(`elquraanelkareem:mafatih:font-size:${source}`, String(fontSize));
     } catch (err) {
       console.warn(err);
       // Ignore storage failures.
@@ -115,15 +171,17 @@ export function MafatihBook({
   useEffect(() => {
     if (!book || restoredRef.current) return;
     restoredRef.current = true;
-    const rawPending = localStorage.getItem(`sakina:mafatih:open:${source}`);
+    const rawPending = localStorage.getItem(`elquraanelkareem:mafatih:open:${source}`);
     let pendingPage = NaN;
     let pendingTerm = '';
+    let pendingParagraph = NaN;
     if (rawPending) {
       try {
         const parsed = JSON.parse(rawPending);
         if (parsed && typeof parsed === 'object') {
           pendingPage = Number((parsed as { page?: unknown }).page);
           pendingTerm = String((parsed as { term?: unknown }).term ?? '');
+          pendingParagraph = Number((parsed as { paragraphIndex?: unknown }).paragraphIndex);
         } else {
           pendingPage = Number(parsed);
         }
@@ -133,37 +191,65 @@ export function MafatihBook({
       }
     }
     if (Number.isFinite(pendingPage) && pendingPage >= book.startPage && pendingPage <= book.endPage) {
-      setPage(pendingPage);
-      setPageInput(String(pendingPage));
+      let target = pendingPage;
+      while (target < book.endPage && !(book.pages?.[String(target)]?.length)) target += 1;
+      setPage(target);
+      setPageInput(String(target - book.startPage + 1));
       if (pendingTerm) setHighlight(pendingTerm);
+      if (Number.isFinite(pendingParagraph)) {
+        const idx = pendingParagraph;
+        afterRender(() => {
+          document.getElementById(`mafatih-para-${idx}`)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+        });
+      }
       try {
-        localStorage.removeItem(`sakina:mafatih:open:${source}`);
+        localStorage.removeItem(`elquraanelkareem:mafatih:open:${source}`);
       } catch (err) {
         console.warn(err);
         // Ignore storage failures.
       }
       return;
     }
-    const saved = Number(localStorage.getItem(`sakina:mafatih:last-page:${source}`));
+    const saved = Number(localStorage.getItem(`elquraanelkareem:mafatih:last-page:${source}`));
     if (Number.isFinite(saved) && saved >= book.startPage && saved <= book.endPage) {
-      setPage(saved);
-      setPageInput(String(saved));
+      let target = saved;
+      while (target < book.endPage && !(book.pages?.[String(target)]?.length)) target += 1;
+      setPage(target);
+      setPageInput(String(target - book.startPage + 1));
     }
   }, [book, source]);
-  const results = useMemo(
-    () => (book && deferredQuery.trim().length >= 2 ? searchMafatihBook(book, index, deferredQuery) : []),
-    [book, index, deferredQuery],
-  );
-  const visibleResults = useMemo(
-    () => (searchKind === 'all' ? results : results.filter((result) => result.kind === searchKind)),
-    [results, searchKind],
-  );
 
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent).detail as any;
+      if (!detail || detail.type !== 'mafatih') return;
+      if (detail.source !== source) return;
+      if (!book) return;
+      const page = Number(detail.page);
+      const term = String(detail.term ?? '');
+      const paragraphIndex = Number(detail.paragraphIndex);
+      if (!Number.isFinite(page) || page < book.startPage || page > book.endPage) return;
+      let target = page;
+      while (target < book.endPage && !(book.pages?.[String(target)]?.length)) target += 1;
+      setPage(target);
+      setPageInput(String(target - book.startPage + 1));
+      if (term) setHighlight(term);
+      if (Number.isFinite(paragraphIndex)) {
+        const idx = paragraphIndex;
+        afterRender(() => {
+          document.getElementById(`mafatih-para-${idx}`)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+        });
+      }
+    };
+    window.addEventListener('elquraanelkareem:open-book', handler);
+    return () => window.removeEventListener('elquraanelkareem:open-book', handler);
+  }, [book, source]);
   const downloadBook = async () => {
     setDownloading(true);
     setDownloadMessage(null);
     try {
       await fetchMafatihBook(source);
+      setDownloaded(true);
       setDownloadMessage('تم تنزيل الكتاب وحفظه للاستخدام دون إنترنت.');
     } catch (err) {
       const message = (err as { message?: string })?.message ?? 'تعذّر تنزيل الكتاب.';
@@ -173,7 +259,9 @@ export function MafatihBook({
     }
   };
 
-  if (!active) return null;
+  if (!active) {
+    return null;
+  }
   if (error) {
     return (
       <div className="tafsir-book-status">
@@ -196,11 +284,15 @@ export function MafatihBook({
   const groups = index;
 
   const goToPage = (next: number) => {
-    const target = clampPage(next, book);
+    let target = clampPage(next, book);
+    // Skip pages that have no text content.
+    while (target < (book?.endPage ?? target) && !(book?.pages?.[String(target)]?.length)) {
+      target += 1;
+    }
     setPage(target);
-    setPageInput(String(target));
+    setPageInput(String(target - book.startPage + 1));
     try {
-      localStorage.setItem(`sakina:mafatih:last-page:${source}`, String(target));
+      localStorage.setItem(`elquraanelkareem:mafatih:last-page:${source}`, String(target));
     } catch (err) {
       console.warn(err);
       // Ignore storage failures; navigation still works.
@@ -234,153 +326,184 @@ export function MafatihBook({
     return nodes;
   };
 
+
   const submitJump = () => {
     const value = Number(pageInput.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))));
-    if (Number.isFinite(value) && pageInput.trim() !== '') goToPage(value);
+    if (Number.isFinite(value) && pageInput.trim() !== '') goToPage(value + book.startPage - 1);
   };
 
-  const searchBox = (className: string) => (
-    <div className={className} role="search" aria-label="بحث في الكتاب">
-      <label className="fiqh-block-title" htmlFor="mafatih-search-input">
-        بحث في العناوين والنصوص
-      </label>
-      <input
-        id="mafatih-search-input"
-        type="search"
-        className="ayah-jump-input mafatih-search-input"
-        placeholder="اكتب كلمة أو أكثر…"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        autoComplete="off"
-      />
-      {query.trim().length === 1 && (
-        <p className="mafatih-search-hint app-instruction">اكتب حرفين على الأقل للبحث.</p>
-      )}
-      {query.trim().length >= 2 && (
-        <div className="mafatih-search-results" aria-live="polite">
-          <div className="mafatih-search-filters">
-            <label className="mafatih-jump-label" htmlFor="mafatih-search-kind">
-              نوع النتيجة
-            </label>
-            <select
-              id="mafatih-search-kind"
-              className="surah-select"
-              value={searchKind}
-              onChange={(event) => setSearchKind(event.target.value as 'all' | 'title' | 'text')}
-            >
-              <option value="all">الكل</option>
-              <option value="title">العناوين</option>
-              <option value="text">النصوص</option>
-            </select>
-          </div>
-          {visibleResults.length === 0 ? (
-            <p className="mafatih-search-hint app-instruction">لا توجد نتائج مطابقة.</p>
-          ) : (
-            <>
-              <p className="mafatih-search-hint app-instruction">
-                {formatNumber(visibleResults.length)} نتيجة
-                {results.length >= 60 ? ' (أول 60 نتيجة)' : ''}
-              </p>
-              <ol className="mafatih-search-list">
-                {visibleResults.map((result, i) => (
-                  <li key={`${result.kind}-${result.page}-${i}`}>
-                    <button
-                      type="button"
-                      className="mafatih-search-item"
-                      onClick={() => {
-                        setHighlight(
-                          deferredQuery.trim().length >= 2 ? deferredQuery : query,
-                        );
-                        goToPage(result.page);
-                        setQuery('');
-                      }}
-                    >
-                      <span className="mafatih-search-item-head">
-                        <span className="mafatih-search-kind">
-                          {result.kind === 'title' ? 'عنوان' : 'نص'}
-                        </span>
-                        <span className="mafatih-search-title">
-                          {highlightText(result.title, deferredQuery)}
-                        </span>
-                        <span className="mafatih-toc-page">صفحة {formatNumber(result.page)}</span>
-                      </span>
-                      {result.kind === 'text' && result.snippet && (
-                        <span className="mafatih-search-snippet">
-                          {highlightText(result.snippet, deferredQuery)}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-
-  const pageField = (className: string) => (
-    <div className={className}>
-      <label className="fiqh-block-title" htmlFor="mafatih-page-input">
-        انتقال إلى صفحة
-      </label>
-      <div className="mafatih-jump-row">
-        <input
-          id="mafatih-page-input"
-          type="number"
-          inputMode="numeric"
-          className="ayah-jump-input mafatih-page-input"
-          min={book.startPage}
-          max={book.endPage}
-          placeholder={`${book.startPage}–${book.endPage}`}
-          value={pageInput}
-          onChange={(event) => setPageInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') submitJump();
-          }}
-        />
-        <button type="button" className="mode-btn is-active" onClick={submitJump}>
-          انتقال
-        </button>
-      </div>
-    </div>
-  );
+  
 
   const quickNav = (
     <section className="mafatih-sticky-nav" aria-label="البحث والانتقال في الكتاب" ref={quickNavRef}>
-      <div className="mafatih-sticky-row">
-        {searchBox('mafatih-search-box')}
-        {pageField('mafatih-jump-box')}
+      <header className="book-page-header">
+        {onBack && (
+          <button type="button" className="book-corner-btn book-back-btn" onClick={onBack} aria-label="رجوع">
+            <ChevronRightIcon size={18} />
+          </button>
+        )}
+        {title && <h2 className="book-page-title">{title}</h2>}
+        {!downloaded && (
+          <button
+            type="button"
+            className="book-corner-btn book-download-btn"
+            disabled={downloading}
+            onClick={downloadBook}
+            aria-label="تنزيل الكتاب"
+          >
+            <DownloadIcon size={18} />
+          </button>
+        )}
+        {downloadMessage && (
+          <p className="mafatih-search-hint app-instruction">{downloadMessage}</p>
+        )}
+      </header>
+      <div className="mafatih-search-row">
+        <div className="mafatih-search-input-wrap">
+          <input
+            id="mafatih-search-input"
+            type="search"
+            className="ayah-jump-input mafatih-search-input"
+            placeholder="اكتب كلمة أو أكثر…"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setAppliedQuery('');
+              setHighlight('');
+              pendingAutoOpenRef.current = '';
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                setAppliedQuery(query.trim());
+              }
+            }}
+            autoComplete="off"
+          />
+          <button
+            type="button"
+            className="mafatih-search-submit"
+            onClick={() => setAppliedQuery(query.trim())}
+            aria-label="بدء البحث"
+          >
+            <SearchIcon size={16} />
+          </button>
+        </div>
+        <select
+          id="mafatih-search-kind"
+          className="surah-select mafatih-search-kind"
+          value={searchKind}
+          onChange={(event) => setSearchKind(event.target.value as 'all' | 'title' | 'text')}
+          aria-label="نوع النتيجة"
+        >
+          <option value="all">الكل</option>
+          <option value="title">العناوين</option>
+          <option value="text">النصوص</option>
+        </select>
+        <button
+          type="button"
+          className="mafatih-page-nav-btn"
+          onClick={() => {
+            if (visibleResults.length === 0) return;
+            const next = (safeResultIndex - 1 + visibleResults.length) % visibleResults.length;
+            setResultIndex(next);
+            const r = visibleResults[next];
+            setHighlight(deferredQuery.trim() || query.trim());
+            goToPage(r.page);
+          }}
+          aria-label="النتيجة السابقة"
+        >
+          <ChevronRightIcon size={16} />
+        </button>
+        <div className="mafatih-search-count-wrap mafatih-search-count-container">
+          <span className="mafatih-search-count">
+            {visibleResults.length > 0
+              ? `${formatNumber(safeResultIndex + 1)} / ${formatNumber(visibleResults.length)}`
+              : '0'}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="mafatih-page-nav-btn"
+          onClick={() => {
+            if (visibleResults.length === 0) return;
+            const next = (safeResultIndex + 1) % visibleResults.length;
+            setResultIndex(next);
+            const r = visibleResults[next];
+            setHighlight(deferredQuery.trim() || query.trim());
+            goToPage(r.page);
+          }}
+          aria-label="النتيجة التالية"
+        >
+          <ChevronLeftIcon size={16} />
+        </button>
       </div>
       {page !== null && book && (
         <div className="mafatih-page-controls">
           <div className="mafatih-page-nav" aria-label="التنقل بين الصفحات">
-            {page > book.startPage && (
-              <button
-                type="button"
-                className="mafatih-page-nav-btn"
-                onClick={() => goToPage(page - 1)}
-                aria-label="الصفحة السابقة"
-              >
-                ‹
-              </button>
-            )}
-            <span className="mafatih-page-count">
-              صفحة {formatNumber(page)} من {formatNumber(book.endPage)} ·{' '}
-              {formatNumber(page - book.startPage + 1)} من{' '}
-              {formatNumber(book.endPage - book.startPage + 1)}
-            </span>
-            {page < book.endPage && (
-              <button
-                type="button"
-                className="mafatih-page-nav-btn"
-                onClick={() => goToPage(page + 1)}
-                aria-label="الصفحة التالية"
-              >
-                ›
-              </button>
-            )}
+            <button
+              type="button"
+              className="mafatih-page-nav-btn"
+              onClick={() => goToPage(book.startPage)}
+              disabled={page <= book.startPage}
+              aria-label="الصفحة الأولى"
+            >
+              «
+            </button>
+            <button
+              type="button"
+              className="mafatih-page-nav-btn"
+              onClick={() => goToPage(page - 1)}
+              disabled={page <= book.startPage}
+              aria-label="الصفحة السابقة"
+            >
+              ‹
+            </button>
+            <div className="mafatih-page-count-wrap mafatih-page-count-container">
+              <span className="mafatih-page-count">
+                {formatNumber(page - book.startPage + 1)}/{formatNumber(book.endPage - book.startPage + 1)}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="mafatih-page-nav-btn"
+              onClick={() => goToPage(page + 1)}
+              disabled={page >= book.endPage}
+              aria-label="الصفحة التالية"
+            >
+              ›
+            </button>
+            <button
+              type="button"
+              className="mafatih-page-nav-btn"
+              onClick={() => goToPage(book.endPage)}
+              disabled={page >= book.endPage}
+              aria-label="الصفحة الأخيرة"
+            >
+              »
+            </button>
+            <input
+              id="mafatih-page-input"
+              type="number"
+              inputMode="numeric"
+              className="ayah-jump-input mafatih-page-input"
+              min={1}
+              max={book.endPage - book.startPage + 1}
+              placeholder={`1–${book.endPage - book.startPage + 1}`}
+              value={pageInput}
+              onChange={(event) => setPageInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') submitJump();
+              }}
+            />
+            <button
+              type="button"
+              className="mafatih-page-nav-btn"
+              onClick={submitJump}
+              aria-label="انتقال إلى صفحة"
+            >
+              ↵
+            </button>
           </div>
           <div className="mafatih-page-bar-top">
             <button type="button" className="soft-btn" onClick={showIndex}>
@@ -451,21 +574,6 @@ export function MafatihBook({
       <>
         {quickNav}
         <article className="card misc-card mafatih-card" ref={topRef} tabIndex={-1}>
-        <header className="mafatih-book-head">
-          <div className="tafsir-book-download">
-            <button
-              type="button"
-              className="soft-btn"
-              disabled={downloading}
-              onClick={downloadBook}
-            >
-              {downloading ? 'جارٍ تنزيل الكتاب…' : 'تنزيل الكتاب كاملاً'}
-            </button>
-            {downloadMessage && (
-              <p className="mafatih-search-hint app-instruction">{downloadMessage}</p>
-            )}
-          </div>
-        </header>
 
         {bookmarks.length > 0 && (
           <section className="mafatih-bookmarks" aria-label="الصفحات المحفوظة">
@@ -485,7 +593,6 @@ export function MafatihBook({
           </section>
         )}
 
-        {query.trim().length < 2 && (
         <nav className="mafatih-index" aria-label={`فهرس ${book.title}`}>
           {groups.map((group) => (
             <section key={group.title} className="mafatih-group">
@@ -507,7 +614,6 @@ export function MafatihBook({
             </section>
           ))}
         </nav>
-        )}
         </article>
       </>
     );
@@ -527,9 +633,20 @@ export function MafatihBook({
 
       <div className="mafatih-body" style={{ fontSize: `${[0.9, 1, 1.15, 1.3][fontSize]}em` }}>
         {paragraphs.length > 0 ? (
-          paragraphs.map((text, i) => <p key={i}>{highlightText(text, highlight)}</p>)
+          paragraphs.map((text, i) => (
+            <p key={i} id={`mafatih-para-${i}`}>
+              {highlightText(text, highlight)}
+            </p>
+          ))
         ) : (
-          <p className="tafsir-book-status">هذه الصفحة فارغة.</p>
+          <div className="tafsir-book-status">
+            <p>لا يوجد نص لهذه الصفحة.</p>
+            {page < (book?.endPage ?? page) && (
+              <button type="button" className="soft-btn" onClick={() => goToPage((page ?? 0) + 1)}>
+                الصفحة التالية
+              </button>
+            )}
+          </div>
         )}
       </div>
 

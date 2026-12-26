@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FONT_SCALES, LINE_SPACING_SCALES } from '../lib/storage';
 import { countTermsInCorpus, quran } from '../lib/corpus';
 import type { TermCountSummary } from '../lib/corpus';
@@ -63,13 +63,18 @@ interface SettingsSectionProps {
   onExportData: () => void;
   onImportData: (file: File) => void;
   khatmGoal?: number;
-  khatmToday?: number;
   khatmStreak?: number;
   onKhatmGoalChange?: (goal: number) => void;
   notifEnabled?: boolean;
   notifTime?: string;
   onNotifEnabledChange?: (v: boolean) => void;
   onNotifTimeChange?: (v: string) => void;
+  inBookSearchLimit?: number | null;
+  onInBookSearchLimitChange?: (limit: number | null) => void;
+  allBooksSearchLimit?: number | null;
+  onAllBooksSearchLimitChange?: (limit: number | null) => void;
+  perBookSearchLimit?: number | null;
+  onPerBookSearchLimitChange?: (limit: number | null) => void;
 }
 
 type SettingsTab = 'general' | 'quran' | 'download' | 'search';
@@ -77,7 +82,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: 'general', label: 'عامة' },
   { id: 'quran', label: 'القرآن الكريم' },
   { id: 'download', label: 'التنزيل' },
-  { id: 'search', label: 'البحث' },
+  { id: 'search', label: 'البحث في القرآن' },
 ];
 
 const FONT_LEVEL_NAMES = ['صغير', 'عادي', 'كبير', 'أكبر', 'الأكبر'];
@@ -120,19 +125,24 @@ export function SettingsSection({
   onExportData,
   onImportData,
   khatmGoal = 5,
-  khatmToday = 0,
   onKhatmGoalChange,
   notifEnabled = false,
   notifTime = '08:00',
   onNotifEnabledChange,
   onNotifTimeChange,
+  inBookSearchLimit = 60,
+  onInBookSearchLimitChange,
+  allBooksSearchLimit = 20,
+  onAllBooksSearchLimitChange,
+  perBookSearchLimit = 10,
+  onPerBookSearchLimitChange,
 }: SettingsSectionProps) {
   const importRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const { lang, setLang } = useLang();
   const [highContrast, setHighContrast] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('sakina:high-contrast') === '1';
+      return localStorage.getItem('elquraanelkareem:high-contrast') === '1';
     } catch (err) {
       console.warn(err);
       return false;
@@ -142,7 +152,7 @@ export function SettingsSection({
     if (highContrast) document.documentElement.dataset.contrast = 'high';
     else delete document.documentElement.dataset.contrast;
     try {
-      localStorage.setItem('sakina:high-contrast', highContrast ? '1' : '0');
+      localStorage.setItem('elquraanelkareem:high-contrast', highContrast ? '1' : '0');
     } catch (err) {
       console.warn(err);
       // Ignore storage failures.
@@ -151,7 +161,7 @@ export function SettingsSection({
 
   const [tajweedColors, setTajweedColors] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('sakina:tajweed') === '1';
+      return localStorage.getItem('elquraanelkareem:tajweed') === '1';
     } catch (err) {
       console.warn(err);
       return false;
@@ -161,12 +171,12 @@ export function SettingsSection({
     setTajweedColors((v) => {
       const next = !v;
       try {
-        localStorage.setItem('sakina:tajweed', next ? '1' : '0');
+        localStorage.setItem('elquraanelkareem:tajweed', next ? '1' : '0');
       } catch (err) {
         console.warn(err);
         // Ignore storage failures.
       }
-      window.dispatchEvent(new Event('sakina:tajweed-changed'));
+      window.dispatchEvent(new Event('elquraanelkareem:tajweed-changed'));
       return next;
     });
   };
@@ -193,27 +203,38 @@ export function SettingsSection({
   // off, once with this rule on and once with it off. The cache keeps those
   // fixed comparisons across toggles.
   const countCacheRef = useRef(new Map<string, TermCountSummary[]>());
-  const rulePreview = useMemo(() => {
-    if (!active) return null;
-    const cache = countCacheRef.current;
-    const countsFor = (disabled: string[]) => {
-      const key = [...disabled].sort().join('|');
-      let value = cache.get(key);
-      if (!value) {
-        value = withDisabledExtraRules(disabled, () => countTermsInCorpus(RULE_PREVIEW_WORDS));
-        cache.set(key, value);
-      }
-      return value;
+  const [rulePreview, setRulePreview] = useState<{ rules: any[] } | null>(null);
+  useEffect(() => {
+    if (!active) {
+      setRulePreview(null);
+      return;
+    }
+    let cancelled = false;
+    const id = window.setTimeout(() => {
+      const cache = countCacheRef.current;
+      const countsFor = (disabled: string[]) => {
+        const key = [...disabled].sort().join('|');
+        let value = cache.get(key);
+        if (!value) {
+          value = withDisabledExtraRules(disabled, () => countTermsInCorpus(RULE_PREVIEW_WORDS));
+          cache.set(key, value);
+        }
+        return value;
+      };
+      const allOff = EXTRA_MORPHOLOGY_SWITCHES.map((item) => item.id);
+      const whenOff = countsFor(allOff);
+      const rules = EXTRA_MORPHOLOGY_SWITCHES.map((item) => ({
+        ...item,
+        enabled: !disabledExtraRules.includes(item.id),
+        whenOn: countsFor(allOff.filter((id) => id !== item.id)),
+        whenOff,
+      }));
+      if (!cancelled) setRulePreview({ rules });
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
     };
-    const allOff = EXTRA_MORPHOLOGY_SWITCHES.map((item) => item.id);
-    const whenOff = countsFor(allOff);
-    const rules = EXTRA_MORPHOLOGY_SWITCHES.map((item) => ({
-      ...item,
-      enabled: !disabledExtraRules.includes(item.id),
-      whenOn: countsFor(allOff.filter((id) => id !== item.id)),
-      whenOff,
-    }));
-    return { rules };
   }, [active, disabledExtraRules]);
 
   const reciter = getReciter(recitation.reciterId);
@@ -626,6 +647,87 @@ export function SettingsSection({
             </div>
           </section>
 
+          <section className="settings-card card" aria-labelledby="settings-search-limit-title">
+            <header className="settings-head">
+              <div>
+                <h2 id="settings-search-limit-title">حدود البحث</h2>
+                <p className="app-instruction">القيم الافتراضية: 60 في كتاب، 20 في الكتب منها 10 لكل كتاب.</p>
+              </div>
+            </header>
+            <div className="khatm-row">
+              <span>في الكتب</span>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={allBooksSearchLimit ?? ''}
+                disabled={allBooksSearchLimit === null}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n >= 1) onAllBooksSearchLimitChange?.(Math.min(500, Math.round(n)));
+                }}
+                className="ayah-jump-input mafatih-search-input"
+                style={{ width: 80 }}
+              />
+              <label style={{ marginInlineStart: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={allBooksSearchLimit === null}
+                  onChange={(e) => onAllBooksSearchLimitChange?.(e.target.checked ? null : 20)}
+                />
+                {' '}بدون حد
+              </label>
+            </div>
+            <div className="khatm-row">
+              <span>في كتاب من الكتب</span>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={perBookSearchLimit ?? ''}
+                disabled={perBookSearchLimit === null}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n >= 1) onPerBookSearchLimitChange?.(Math.min(500, Math.round(n)));
+                }}
+                className="ayah-jump-input mafatih-search-input"
+                style={{ width: 80 }}
+              />
+              <label style={{ marginInlineStart: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={perBookSearchLimit === null}
+                  onChange={(e) => onPerBookSearchLimitChange?.(e.target.checked ? null : 10)}
+                />
+                {' '}بدون حد
+              </label>
+            </div>
+            <div className="khatm-row">
+              <span>في كتاب</span>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={inBookSearchLimit ?? ''}
+                disabled={inBookSearchLimit === null}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n >= 1) onInBookSearchLimitChange?.(Math.min(500, Math.round(n)));
+                }}
+                className="ayah-jump-input mafatih-search-input"
+                style={{ width: 80 }}
+              />
+              <label style={{ marginInlineStart: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={inBookSearchLimit === null}
+                  onChange={(e) => onInBookSearchLimitChange?.(e.target.checked ? null : 60)}
+                />
+                {' '}بدون حد
+              </label>
+            </div>
+          </section>
+
           
 
           <section className="settings-card card" aria-labelledby="settings-cloud-title">
@@ -825,9 +927,7 @@ export function SettingsSection({
                 <button type="button" className="font-btn" onClick={() => onKhatmGoalChange?.(Math.min(40, khatmGoal + 1))} disabled={khatmGoal >= 40} aria-label="زيادة الهدف">+</button>
               </div>
             </div>
-            <div className="khatm-progress">
-              <div className="khatm-bar" style={{ width: `${Math.min(100, (khatmToday / khatmGoal) * 100)}%` }} />
-            </div>
+
           </section>
 
           <section className="settings-card settings-card-stack card" aria-labelledby="settings-notif-title">

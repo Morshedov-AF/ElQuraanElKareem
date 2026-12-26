@@ -129,7 +129,7 @@ test('sync returns permissionDenied when permission not granted', async () => {
 test('sync cancels previously scheduled notifications', async () => {
   platform = 'android';
   resetMockState();
-  mockState.pending = [{ id: 999, extra: { kind: 'sakina-hifz' } }];
+  mockState.pending = [{ id: 999, extra: { kind: 'elquraanelkareem-hifz' } }];
   storageState.hifz = [{ surah: 1, ayah: 1, step: 0, due: Date.now() + 10000 }];
   const { syncHifzDueNotifications } = await import('../src/lib/hifzNotifications.js');
   await syncHifzDueNotifications();
@@ -145,7 +145,7 @@ test('reschedules when hifz data changes', async () => {
   const r1 = await syncHifzDueNotifications();
   assert.equal(r1.scheduled, 1);
   const firstId = mockState.scheduleCalls[0].notifications[0].id;
-  mockState.pending = [{ id: firstId, extra: { kind: 'sakina-hifz' } }];
+  mockState.pending = [{ id: firstId, extra: { kind: 'elquraanelkareem-hifz' } }];
   mockState.cancelCalls = [];
   mockState.scheduleCalls = [];
   storageState.hifz = [{ surah: 2, ayah: 2, step: 0, due: Date.now() + 20000 }];

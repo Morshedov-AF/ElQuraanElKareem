@@ -68,7 +68,7 @@ test('offline cold start: Quran, Tafsir, Mafatih, and Nahj open from saved copie
       const now = new Date();
       const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
       try {
-        window.localStorage.setItem('sakina:ayah-of-day', key);
+        window.localStorage.setItem('elquraanelkareem:ayah-of-day', key);
       } catch {
         // Ignore storage failures.
       }
@@ -94,15 +94,15 @@ test('offline cold start: Quran, Tafsir, Mafatih, and Nahj open from saved copie
     await expect(page.locator('.tafsir-ayah-body').first()).toBeVisible({ timeout: 120000 });
 
     // 3. While online, open Mafatih so its book downloads and is saved.
-    await page.locator('button.nav-link:has-text("متفرقات")').click();
+    await page.locator('button.nav-link:has-text("المكتبة")').click();
     await page.waitForLoadState('domcontentloaded');
-    await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+    await page.locator('button.library-home-btn:has-text("مفاتيح الجنان")').click();
     await expect(page.locator('.mafatih-search-box, .mafatih-page-count, .mafatih-body').first()).toBeVisible({
       timeout: 120000,
     });
 
     // 4. While online, open Nahj so its book downloads and is saved.
-    await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
+    await page.locator('button.library-home-btn:has-text("نهج البلاغة")').click();
     await expect(page.locator('.mafatih-search-box, .mafatih-body').first()).toBeVisible({ timeout: 120000 });
 
     // 5. Go offline and reload (cold start from cache).
@@ -120,15 +120,15 @@ test('offline cold start: Quran, Tafsir, Mafatih, and Nahj open from saved copie
     await expect(page.locator('.tafsir-ayah-body').first()).toBeVisible({ timeout: 30000 });
 
     // 8. Mafatih opens from the saved copy.
-    await page.locator('button.nav-link:has-text("متفرقات")').click();
+    await page.locator('button.nav-link:has-text("المكتبة")').click();
     await page.waitForLoadState('domcontentloaded');
-    await page.locator('button.misc-tab:has-text("مفاتيح الجنان")').click();
+    await page.locator('button.library-home-btn:has-text("مفاتيح الجنان")').click();
     await expect(page.locator('.mafatih-search-box, .mafatih-page-count, .mafatih-body').first()).toBeVisible({
       timeout: 30000,
     });
 
     // 9. Nahj opens from the saved copy.
-    await page.locator('button.misc-tab:has-text("نهج البلاغة")').click();
+    await page.locator('button.library-home-btn:has-text("نهج البلاغة")').click();
     await expect(page.locator('.mafatih-search-box, .mafatih-body').first()).toBeVisible({ timeout: 30000 });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));

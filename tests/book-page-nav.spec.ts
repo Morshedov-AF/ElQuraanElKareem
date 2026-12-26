@@ -53,7 +53,7 @@ async function setupFakeBooks(page: any, context: any) {
 }
 
 async function openBook(page: any, title: string) {
-  const tab = page.locator('button.misc-tab').filter({ hasText: title }).first();
+  const tab = page.locator('button.library-home-btn').filter({ hasText: title }).first();
   await tab.click();
   await expect(page.locator('.mafatih-toc-link').first()).toBeVisible({ timeout: 60000 });
 }
@@ -127,5 +127,3 @@ test.describe('mobile stacking', () => {
     server.close();
   });
 });
-EOF
-echo done

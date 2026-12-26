@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 
 export type Lang = 'ar' | 'en';
 
-const STORAGE_KEY = 'sakina:lang';
+const STORAGE_KEY = 'elquraanelkareem:lang';
 
 export function loadLang(): Lang {
   try {

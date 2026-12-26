@@ -8,10 +8,11 @@ interface ReadingStatsPageProps {
 
 /** A full page that shows reading statistics for the last 7 days. */
 export function ReadingStatsPage({ khatmStreak = 0, onBack }: ReadingStatsPageProps) {
+  void onBack;
   const { total, activeDays, max, rankedDays } = useMemo(() => {
     let history: Record<string, number> = {};
     try {
-      const raw = localStorage.getItem('sakina:khatm:history');
+      const raw = localStorage.getItem('elquraanelkareem:khatm:history');
       if (raw) history = JSON.parse(raw) || {};
     } catch (err) {
       console.warn(err);
@@ -34,10 +35,10 @@ export function ReadingStatsPage({ khatmStreak = 0, onBack }: ReadingStatsPagePr
   return (
     <section className="reading-stats-page" id="reading-stats-page" aria-label="إحصاءات القراءة">
       <div className="bookmarks-page-head">
-        <button type="button" className="mode-btn" onClick={onBack} aria-label="العودة إلى القرآن">
-          العودة إلى القرآن
-        </button>
-        <h2 className="ayah-info-title">إحصاءات القراءة</h2>
+        <h2 className="ayah-info-title">
+          إحصاءات القراءة{' '}
+          <span className="count-pill">{formatNumber(total)} صفحة</span>
+        </h2>
       </div>
 
       <p className="khatm-status">

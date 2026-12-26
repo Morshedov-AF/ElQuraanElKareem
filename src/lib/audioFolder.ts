@@ -18,7 +18,7 @@ interface WritableFileHandle extends FileSystemFileHandle {
 /** Every recitation file is stored under this folder inside the chosen folder. */
 export const AUDIO_FOLDER_NAME = 'Quraan-Kareem';
 
-const DB_NAME = 'sakina-files';
+const DB_NAME = 'elquraanelkareem-files';
 const DB_STORE = 'handles';
 const HANDLE_KEY = 'audio-folder';
 
@@ -72,7 +72,7 @@ export async function chooseAudioFolder(): Promise<AudioFolderHandle | null> {
   const picker = (window as PickerWindow).showDirectoryPicker;
   if (!picker) throw new Error('اختيار مجلد غير متاح في هذا المتصفح.');
   try {
-    const handle = await picker({ id: 'sakina-audio', mode: 'readwrite' });
+    const handle = await picker({ id: 'elquraanelkareem-audio', mode: 'readwrite' });
     await saveAudioFolder(handle);
     return handle;
   } catch (error) {

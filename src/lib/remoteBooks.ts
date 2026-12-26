@@ -13,10 +13,10 @@ export const BOOKS_REMOTE_BASE =
 const BOOKS_REMOTE_FALLBACK = `https://cdn.jsdelivr.net/gh/${BOOKS_REPO}@${BOOKS_BRANCH}/books`;
 const BOOK_BASES = [BOOKS_REMOTE_BASE, BOOKS_REMOTE_FALLBACK];
 
-const WEB_CACHE = 'sakina-books-v1';
+const WEB_CACHE = 'elquraanelkareem-books-v1';
 const NATIVE_DIR = 'books';
-const VERSION_STORAGE_KEY = 'sakina:books:version';
-const REFRESHED_STORAGE_KEY = 'sakina:books:refreshed';
+const VERSION_STORAGE_KEY = 'elquraanelkareem:books:version';
+const REFRESHED_STORAGE_KEY = 'elquraanelkareem:books:refreshed';
 
 type BookCacheReset = () => void;
 const cacheResets = new Set<BookCacheReset>();

@@ -1,9 +1,14 @@
+const tafsirNormalizeCache = new Map<string, { text: string; map: number[] }>();
+
 /** Normalizes Arabic text for tafsir search and returns a map from normalized indices to original indices. */
 export function normalizeArabic(value: string): { text: string; map: number[] } {
+  const cached = tafsirNormalizeCache.get(value);
+  if (cached) return cached;
   let out = '';
   const map: number[] = [];
   for (let i = 0; i < value.length; i += 1) {
     const ch = value[i];
+    if (/\s/.test(ch)) continue;
     if (/[\u064B-\u065F\u0670]/.test(ch)) continue;
     let folded = ch;
     if ('أإآٱ'.includes(ch)) folded = 'ا';
@@ -15,7 +20,10 @@ export function normalizeArabic(value: string): { text: string; map: number[] } 
       map.push(i);
     }
   }
-  return { text: out, map };
+  const result = { text: out, map };
+  if (tafsirNormalizeCache.size > 2000) tafsirNormalizeCache.clear();
+  tafsirNormalizeCache.set(value, result);
+  return result;
 }
 
 /** Returns a snippet of `text` around the first match of `query` using the normalized-to-original index map. */

@@ -105,7 +105,7 @@ export function useAudioPlayer(
   // Resume the last played ayah (and position) for this surah when possible.
   const initialState = (() => {
     try {
-      const raw = window.localStorage.getItem('sakina:audio');
+      const raw = window.localStorage.getItem('elquraanelkareem:audio');
       if (!raw) return { index: 0, time: 0 };
       const saved = JSON.parse(raw) as { surah?: number; index?: number; time?: number };
       if (saved.surah === surahNumber && typeof saved.index === 'number') {
@@ -127,7 +127,7 @@ export function useAudioPlayer(
   const [duration, setDuration] = useState(0);
   const [rate, setRateState] = useState(() => {
     try {
-      const raw = window.localStorage.getItem('sakina:rate');
+      const raw = window.localStorage.getItem('elquraanelkareem:rate');
       if (raw !== null) {
         const v = Number(raw);
         if (Number.isFinite(v)) return v;
@@ -154,7 +154,7 @@ export function useAudioPlayer(
   const [sleepRemaining, setSleepRemaining] = useState<number | null>(null);
   const [volume, setVolumeState] = useState(() => {
     try {
-      const raw = window.localStorage.getItem('sakina:volume');
+      const raw = window.localStorage.getItem('elquraanelkareem:volume');
       if (raw !== null) {
         const v = Number(raw);
         if (Number.isFinite(v)) return Math.min(1, Math.max(0, v));
@@ -167,7 +167,7 @@ export function useAudioPlayer(
   });
   const [muted, setMuted] = useState(() => {
     try {
-      return window.localStorage.getItem('sakina:muted') === '1';
+      return window.localStorage.getItem('elquraanelkareem:muted') === '1';
     } catch (err) {
       console.warn(err);
       return false;
@@ -545,7 +545,7 @@ export function useAudioPlayer(
   // Persist the chosen playback speed.
   useEffect(() => {
     try {
-      window.localStorage.setItem('sakina:rate', String(rate));
+      window.localStorage.setItem('elquraanelkareem:rate', String(rate));
     } catch (err) {
       console.warn(err);
       // Ignore.
@@ -555,8 +555,8 @@ export function useAudioPlayer(
   // Persist the volume.
   useEffect(() => {
     try {
-      window.localStorage.setItem('sakina:volume', String(volume));
-      window.localStorage.setItem('sakina:muted', muted ? '1' : '0');
+      window.localStorage.setItem('elquraanelkareem:volume', String(volume));
+      window.localStorage.setItem('elquraanelkareem:muted', muted ? '1' : '0');
     } catch (err) {
       console.warn(err);
       // Ignore.
@@ -572,7 +572,7 @@ export function useAudioPlayer(
   useEffect(() => {
     if (!hasStarted) return;
     try {
-      window.localStorage.setItem('sakina:audio', JSON.stringify({ surah: surahNumber, index, time: currentTime }));
+      window.localStorage.setItem('elquraanelkareem:audio', JSON.stringify({ surah: surahNumber, index, time: currentTime }));
     } catch (err) {
       console.warn(err);
       // Ignore.
@@ -585,7 +585,7 @@ export function useAudioPlayer(
     const save = () => {
       try {
         window.localStorage.setItem(
-          'sakina:audio',
+          'elquraanelkareem:audio',
           JSON.stringify({ surah: surahNumber, index: indexRef.current, time: audioRef.current?.currentTime ?? 0 }),
         );
       } catch (err) {

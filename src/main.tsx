@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { applyNightMode, loadNightMode } from './lib/storage';
 import { initPrayerSettings } from './lib/prayerSettings';
+import { migrateStoragePrefix, migrateCaches } from './lib/migration';
 import './fonts.css';
 import './styles.css';
 
@@ -20,16 +21,22 @@ if ('caches' in window) {
   void caches.keys().then((keys) => {
     keys.forEach((key) => {
       // Keep offline audio caches, book caches and the current app-shell cache.
-      if (key.startsWith('sakina-audio-')) return;
-      if (key.startsWith('sakina-shell-')) return;
-      if (key.startsWith('sakina-books-')) return;
-      if (key.startsWith('sakina-')) void caches.delete(key);
+      if (key.startsWith('elquraanelkareem-audio-')) return;
+      if (key.startsWith('elquraanelkareem-shell-')) return;
+      if (key.startsWith('elquraanelkareem-books-')) return;
+      if (key.startsWith('elquraanelkareem-')) void caches.delete(key);
     });
   });
 }
 
+// Migrate old 'sakina' data before the first read.
+migrateStoragePrefix();
+
 // Apply the saved theme before the first paint so night readers see no light flash.
 applyNightMode(loadNightMode());
+
+// Migrate caches in the background; do not block the first render.
+void migrateCaches();
 
 // Load saved prayer settings before the first render so the prayer pages show real values.
 void initPrayerSettings().finally(() => {

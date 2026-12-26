@@ -18,3 +18,9 @@ android/build/
 android/app/build/
 android/.gradle/
 *.apk
+
+scratchpad/
+test-results/
+
+scratchpad/
+test-results/

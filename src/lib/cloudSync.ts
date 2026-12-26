@@ -40,8 +40,8 @@ export interface CloudUser {
   email: string | null;
 }
 
-const LAST_SYNC_KEY = 'sakina:cloud-last-sync';
-const LOCAL_UPDATED_KEY = 'sakina:local-updated';
+const LAST_SYNC_KEY = 'elquraanelkareem:cloud-last-sync';
+const LOCAL_UPDATED_KEY = 'elquraanelkareem:local-updated';
 
 export class CloudSyncConflictError extends Error {
   code = 'CONFLICT' as const;
@@ -125,11 +125,11 @@ function writeDirect(key: string, value: string) {
 }
 
 function loadTajweed(): boolean {
-  return readDirect('sakina:tajweed') === '1';
+  return readDirect('elquraanelkareem:tajweed') === '1';
 }
 
 function saveTajweed(enabled: boolean) {
-  writeDirect('sakina:tajweed', enabled ? '1' : '0');
+  writeDirect('elquraanelkareem:tajweed', enabled ? '1' : '0');
   void import('./storage.js')
     .then((m) => {
       try {
@@ -143,7 +143,7 @@ function saveTajweed(enabled: boolean) {
       // Ignore.
     });
   try {
-    window.dispatchEvent(new Event('sakina:tajweed-changed'));
+    window.dispatchEvent(new Event('elquraanelkareem:tajweed-changed'));
   } catch (err) {
     console.warn(err);
     // Ignore missing window in non-browser environments.
@@ -151,11 +151,11 @@ function saveTajweed(enabled: boolean) {
 }
 
 function loadHighContrast(): boolean {
-  return readDirect('sakina:high-contrast') === '1';
+  return readDirect('elquraanelkareem:high-contrast') === '1';
 }
 
 function saveHighContrast(enabled: boolean) {
-  writeDirect('sakina:high-contrast', enabled ? '1' : '0');
+  writeDirect('elquraanelkareem:high-contrast', enabled ? '1' : '0');
   void import('./storage.js')
     .then((m) => {
       try {

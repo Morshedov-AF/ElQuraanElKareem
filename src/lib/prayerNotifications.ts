@@ -19,7 +19,7 @@ export interface NotificationSyncResult {
 const CHANNEL_ID = 'prayer-reminders';
 const ID_BASE = 730000;
 const DAYS_AHEAD = 8;
-const EXTRA_KIND = 'sakina-prayer';
+const EXTRA_KIND = 'elquraanelkareem-prayer';
 
 export function notificationsSupported(): boolean {
   return Capacitor.getPlatform() === 'android';
