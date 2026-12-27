@@ -1,0 +1,44 @@
+{
+  "exceptions": [
+    {
+      "exceptionId": 1,
+      "normalizedToken": "جهنم",
+      "ruleCode": "SUF_PRON_HUM",
+      "actionType": "BLOCK",
+      "overrideLemma": "جهنم",
+      "reason": "الميم أصلية وليست ضمير جمع"
+    },
+    {
+      "exceptionId": 2,
+      "normalizedToken": "قران",
+      "ruleCode": "SUF_DUAL_AN",
+      "actionType": "BLOCK",
+      "overrideLemma": "قران",
+      "reason": "الألف والنون أصليتان في اللفظ المجرّد"
+    },
+    {
+      "exceptionId": 3,
+      "normalizedToken": "مساكين",
+      "ruleCode": "SUF_PL_SOUND_M_YN",
+      "actionType": "AUDIT_ONLY",
+      "overrideLemma": "مسكين",
+      "reason": "جمع تكسير وليس جمع مذكر سالماً رغم ين"
+    },
+    {
+      "exceptionId": 4,
+      "normalizedToken": "رسول",
+      "ruleCode": "PAT_BRK_FUUL",
+      "actionType": "BLOCK",
+      "overrideLemma": "رسول",
+      "reason": "مفرد على وزن فَعُول وليس جمع تكسير"
+    },
+    {
+      "exceptionId": 5,
+      "normalizedToken": "كتاب",
+      "ruleCode": "PAT_BRK_FIAL",
+      "actionType": "BLOCK",
+      "overrideLemma": "كتاب",
+      "reason": "مفرد على وزن فِعَال وليس جمع تكسير"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+node_modules
+tests/.compiled
+dist
+shots
+*.log
+.DS_Store
+/freebuff-sites-build/
+/books-repo/
+
+# Local environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Generated build/deploy output
+deploy/
+android/build/
+android/app/build/
+android/.gradle/
+*.apk
+
+scratchpad/
+test-results/
+
+scratchpad/
+test-results/
